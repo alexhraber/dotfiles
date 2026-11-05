@@ -1,5 +1,5 @@
 # Homebrew preserves HOMEBREW_* variables when dispatching Bundle.
-groups = ENV.fetch("HOMEBREW_DOTFILES_GROUPS", "terminal,git,codex,workspace,dev,reverse,apple,infra,ai,apps,desktop,macos").split(",")
+groups = ENV.fetch("HOMEBREW_DOTFILES_GROUPS", "terminal,git,codex,workspace,dev,reverse,apple,infra,ai,apps,desktop,macos,agents").split(",")
 
 if groups.include?("terminal")
   cask "ghostty"
@@ -40,6 +40,17 @@ end
 if groups.include?("ai")
   brew "ollama" # Models and service startup are explicit, never login hooks.
   brew "mlx" if OS.mac? && Hardware::CPU.arm?
+end
+if groups.include?("agents")
+  brew "herdr"
+  cask "claude-code"
+  cask "antigravity-cli"
+  # OpenCode: use anomalyco/tap/opencode-v2 which is the current working version
+  # The homebrew-core opencode conflicts with opencode-v2
+  tap "anomalyco/tap", trusted: true
+  brew "anomalyco/tap/opencode-v2"
+  # Grok CLI: installed via npm (@xai-official/grok)
+  # Requires node (from dev group) or mise; doctor will verify grok binary
 end
 if groups.include?("apps")
   # A manually installed, system-owned Chrome can require sudo even for adopt.

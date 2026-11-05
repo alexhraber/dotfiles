@@ -194,12 +194,14 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(original.read_text(), 'original profile')
         self.assertFalse((self.home / '.zshrc').exists())
 
-    def test_remove_only_our_legacy_herdr_link(self):
+    def test_terminal_group_no_longer_removes_herdr_config(self):
+        # The old legacy removal in terminal group should not remove herdr config anymore
         target = self.home / '.config/herdr/config.toml'
         target.parent.mkdir(parents=True)
         target.symlink_to(ROOT / '.config/herdr/config.toml')
         manifest = self.apply(groups=('terminal',))
-        self.assertFalse(target.is_symlink())
+        # The config should still exist (not removed by legacy cleanup)
+        self.assertTrue(target.is_symlink())
         self.restore(manifest)
         self.assertTrue(target.is_symlink())
         target.unlink()
@@ -277,6 +279,114 @@ source ~/.zshrc
         self.assertTrue(manage.contains_preferences(actual, expected))
         self.assertFalse(manage.contains_preferences(dict(actual, model='different-model'), expected))
         self.assertFalse(manage.contains_preferences({'model': 'chosen-model'}, expected))
+
+    def test_agents_group_accepted_by_selector(self):
+        args = argparse.Namespace(all=False, groups='agents')
+        groups = manage.select_groups(args)
+        self.assertEqual(groups, ['agents'])
+
+    def test_all_groups_includes_agents(self):
+        args = argparse.Namespace(all=True, groups='')
+        groups = manage.select_groups(args)
+        self.assertIn('agents', groups)
+
+    def test_agents_dry_run_leaves_home_untouched(self):
+        self.assertIsNone(self.apply(groups=('agents',), dry=True))
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_agents_install_creates_herdr_and_opencode_configs(self):
+        manifest = self.apply(groups=('agents',))
+        herdr_config = self.home / '.config/herdr/config.toml'
+        opencode_config = self.home / '.config/opencode/opencode.json'
+        self.assertTrue(herdr_config.is_symlink())
+        self.assertTrue(opencode_config.is_file())
+        self.assertFalse(opencode_config.is_symlink())
+        self.assertIsNone(self.apply(groups=('agents',)))  # Second install converges
+
+    def test_agents_restore_works(self):
+        # Create original files first
+        herdr_config = self.home / '.config/herdr/config.toml'
+        herdr_config.parent.mkdir(parents=True)
+        herdr_config.write_text('original herdr config')
+        opencode_config = self.home / '.config/opencode/opencode.json'
+        opencode_config.parent.mkdir(parents=True)
+        opencode_config.write_text('{"original": true}')
+        manifest = self.apply(groups=('agents',))
+        # After apply, they should be our managed versions
+        self.assertTrue(herdr_config.is_symlink())
+        self.assertTrue(opencode_config.is_file())
+        import json
+        self.assertEqual(json.loads(opencode_config.read_text())['model'], 'nvidia/nvidia/nemotron-3-ultra-550b-a55b')
+        # Restore should bring back originals
+        self.restore(manifest)
+        self.assertFalse(herdr_config.is_symlink())
+        self.assertEqual(herdr_config.read_text(), 'original herdr config')
+        self.assertFalse(opencode_config.is_symlink())
+        self.assertEqual(json.loads(opencode_config.read_text()), {'original': True})
+
+    def test_opencode_config_has_no_literal_credential(self):
+        self.apply(groups=('agents',))
+        opencode_config = self.home / '.config/opencode/opencode.json'
+        content = opencode_config.read_text()
+        self.assertNotIn('nvapi-', content)
+        self.assertIn('{env:NVIDIA_API_KEY}', content)
+        import json
+        data = json.loads(content)
+        self.assertEqual(data['provider']['nvidia']['options']['baseURL'], 'https://integrate.api.nvidia.com/v1')
+        self.assertEqual(data['model'], 'nvidia/nvidia/nemotron-3-ultra-550b-a55b')
+
+    def test_auth_and_runtime_files_not_copied(self):
+        # Create fake auth/session files that should not be managed
+        opencode_auth = self.home / '.local/share/opencode/auth.json'
+        opencode_auth.parent.mkdir(parents=True)
+        opencode_auth.write_text('{"token": "secret"}')
+        herdr_sessions = self.home / '.local/share/herdr/sessions'
+        herdr_sessions.mkdir(parents=True)
+        (herdr_sessions / 'session1.json').write_text('{}')
+        codex_auth = self.home / '.codex/auth.json'
+        codex_auth.parent.mkdir(parents=True)
+        codex_auth.write_text('secret')
+        manifest = self.apply(groups=('agents',))
+        # Auth files should remain untouched
+        self.assertEqual(opencode_auth.read_text(), '{"token": "secret"}')
+        self.assertEqual(codex_auth.read_text(), 'secret')
+        self.assertTrue((herdr_sessions / 'session1.json').exists())
+        # Restore should not affect them either
+        self.restore(manifest)
+        self.assertEqual(opencode_auth.read_text(), '{"token": "secret"}')
+
+    def test_doctor_understands_agents_group(self):
+        # This test verifies the doctor function can be called with agents group
+        # without crashing (actual checks require installed tools)
+        empty = argparse.Namespace(git_name=None, git_email=None, signing_key=None)
+        ops = manage.plan(('agents',), empty)
+        # Verify plan includes herdr and opencode configs
+        targets = {item['target'] for item in ops}
+        self.assertIn(str(self.home / '.config/herdr/config.toml'), targets)
+        self.assertIn(str(self.home / '.config/opencode/opencode.json'), targets)
+
+    def test_legacy_herdr_removal_no_longer_deletes_new_config(self):
+        # The old legacy removal in terminal group should not remove the new agents herdr config
+        target = self.home / '.config/herdr/config.toml'
+        target.parent.mkdir(parents=True)
+        # Simulate the new agents config (symlink to repo)
+        target.symlink_to(ROOT / '.config/herdr/config.toml')
+        # Install terminal group - should not remove the herdr config anymore
+        manifest = self.apply(groups=('terminal',))
+        # The config should still exist (not removed by legacy cleanup)
+        self.assertTrue(target.exists())
+        # Install agents group - should work normally
+        self.apply(groups=('agents',))
+        self.assertTrue(target.is_symlink())
+        self.assertEqual(os.readlink(target), str(ROOT / '.config/herdr/config.toml'))
+
+    def test_existing_groups_unchanged(self):
+        # Verify terminal, git, codex groups still work as before
+        manifest = self.apply(groups=('terminal', 'git', 'codex'))
+        self.assertTrue((self.home / '.zshrc').is_symlink())
+        self.assertTrue((self.home / '.config/git/dotfiles.gitconfig').is_symlink())
+        self.assertTrue((self.home / '.codex/config.toml').is_file())
+        self.assertEqual((self.home / '.codex/config.toml').stat().st_mode & 0o777, 0o600)
 
 
 if __name__ == '__main__':

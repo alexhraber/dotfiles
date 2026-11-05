@@ -52,6 +52,7 @@ Select any combination with `--groups terminal,git`. The default stays
 | apps | Google Chrome |
 | desktop | SketchyBar, JankyBorders, initially disabled AeroSpace trial, LuLu, Bluetooth/audio controls and Apple Silicon telemetry |
 | macos | Finder, keyboard, text input, Dock and screenshot preferences |
+| agents | Herdr multi-agent workspace, Codex, Claude Code, Antigravity CLI, OpenCode (NVIDIA) |
 
 Dependency installation uses a curated Brewfile
 and `--no-upgrade`; it does not remove unrelated packages. Podman is installed
@@ -658,6 +659,107 @@ Profile files use top-level keys, following the current
 [Codex profile format](https://learn.chatgpt.com/docs/config-file/config-advanced#profiles).
 Global `AGENTS.md` contains working preferences; repository instructions remain
 specific to each project. Approval and sandbox boundaries are preserved.
+
+## Agents — Herdr multi-agent workspace
+
+Herdr is the persistent top-level work surface. Each native agent harness remains
+independent; they are sibling workers at the same level, not nested under Codex or
+another tool.
+
+```text
+Herdr
+├── Codex
+├── Claude Code
+├── Grok
+├── Antigravity
+└── OpenCode
+```
+
+### Architecture
+
+- **Herdr** — Terminal workspace manager that hosts panes for each agent. Native
+  sessions are preserved and resumed where supported (`resume_agents_on_restore`).
+- **Codex** — OpenAI Codex CLI. Portable preferences tracked; Herdr integration
+  installs `~/.codex/herdr-agent-state.sh` for session reporting.
+- **Claude Code** — Anthropic's terminal coding agent. Installed via Homebrew cask.
+  Herdr integration installs `~/.claude/hooks/herdr-agent-state.sh`.
+- **Grok** — xAI's Grok CLI (`grok`). Installed via npm (`@xai-official/grok`).
+  Herdr integration installs `~/.grok/hooks/herdr-agent-state.sh` for session reporting
+  and supports native session restore via `grok --resume <id>`.
+- **Antigravity CLI** (`agy`) — Google's Antigravity terminal interface. Installed via
+  Homebrew cask. Herdr integration installs `~/.gemini/config/hooks/herdr-agent-state.sh`.
+- **OpenCode** — Generic AI coding agent harness. Configured here with **NVIDIA
+  as the provider** (no OpenRouter, LiteLLM, or other intermediaries). Default model:
+  `Nemotron 3 Ultra 550B A55B`. Other NVIDIA-hosted models (MiniMax M3.1 Flash,
+  Laguna XS 2.1, Nemotron 3.5 Super VL 120B A12B, Nemotron 3.5 Lightning 30B A3B,
+  and future releases) are selectable inside OpenCode via `/models`, exactly as
+  model selection works inside Codex, Claude Code, Grok, or Antigravity.
+
+### Installation
+
+```sh
+./install.sh --groups agents --deps --dry-run   # Preview
+./install.sh --groups agents --deps             # Install tools and config
+scripts/dotfiles doctor --groups agents         # Verify
+herdr                                           # Launch workspace
+```
+
+`--all` naturally includes `agents`.
+
+### Herdr integrations
+
+After installation, install/reconcile Herdr's native integrations:
+
+```sh
+herdr integration install codex
+herdr integration install claude
+herdr integration install grok
+herdr integration install antigravity-cli
+herdr integration install opencode
+```
+
+Check status:
+
+```sh
+herdr integration status
+```
+
+Herdr accepts only one integration target per invocation; run each command separately.
+Herdr's integration installers manage their own hook files; the dotfiles
+installer does not duplicate them.
+
+### OpenCode provider configuration (NVIDIA)
+
+The NVIDIA API key stays local. The tracked OpenCode config references the
+environment variable only:
+
+```json
+"apiKey": "{env:NVIDIA_API_KEY}"
+```
+
+Place your key in a local shell file (not tracked):
+
+```sh
+# ~/.zshrc.local (or your preferred local env file)
+export NVIDIA_API_KEY="nvapi-..."
+```
+
+The installer never asks for or captures the key. Doctor reports presence
+without printing it.
+
+### Credential hygiene
+
+No authentication material enters Git:
+
+- `NVIDIA_API_KEY` / `nvapi-*` — environment only
+- OpenCode `~/.local/share/opencode/auth.json` — local, untracked
+- Codex `~/.codex/auth.json`, sessions — local, untracked
+- Claude `~/.claude/.credentials.json`, sessions — local, untracked
+- Grok `~/.grok/credentials.json` — local, untracked
+- Antigravity/Gemini `~/.gemini/credentials.json` — local, untracked
+- Herdr runtime/session state — local, untracked
+
+See `.gitignore` for the complete exclusion patterns.
 
 ## Existing local models
 

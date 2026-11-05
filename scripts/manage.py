@@ -15,7 +15,7 @@ import macos_preferences
 import workstation_theme
 
 REPO = Path(__file__).resolve().parents[1]
-GROUPS = ('terminal', 'git', 'codex', 'workspace', 'dev', 'reverse', 'apple', 'infra', 'ai', 'apps', 'desktop', 'macos')
+GROUPS = ('terminal', 'git', 'codex', 'workspace', 'dev', 'reverse', 'apple', 'infra', 'ai', 'apps', 'desktop', 'macos', 'agents')
 
 
 def homes():
@@ -76,8 +76,7 @@ def plan(groups, args):
             ops.append(operation(config / rel, '.config/' + rel))
         if sys.platform == 'darwin':
             ops.append(operation(home / 'Library/Application Support/com.mitchellh.ghostty/config.ghostty', '.config/ghostty/config'))
-        legacy = [(config / 'herdr/config.toml', '.config/herdr/config.toml'),
-                  (home / '.local/bin/dotfiles-startup', 'startup.sh')]
+        legacy = [(home / '.local/bin/dotfiles-startup', 'startup.sh')]
         for target, old_source in legacy:
             if target.is_symlink() and os.readlink(target) == str(REPO / old_source):
                 ops.append(operation(target, remove=True))
@@ -143,6 +142,11 @@ def plan(groups, args):
         source = '[[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/reverse.zsh" ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/zsh/reverse.zsh"'
         if source not in content.splitlines():
             ops.append(operation(local, content=content + ('\n' if content and not content.endswith('\n') else '') + source + '\n'))
+    if 'agents' in groups:
+        # Herdr configuration (symlinked so Herdr owns its config file)
+        ops.append(operation(config / 'herdr/config.toml', '.config/herdr/config.toml'))
+        # OpenCode configuration (copied so app edits don't affect repo; credentials stay in env)
+        ops.append(operation(config / 'opencode/opencode.json', '.config/opencode/opencode.json', copy=True))
     return ops
 
 
@@ -282,6 +286,7 @@ def doctor(groups):
         'infra': ['kubectl', 'helm', 'k9s', 'tofu', 'grpcurl'],
         'ai': ['ollama'], 'apps': [], 'macos': [],
         'desktop': ['aerospace', 'sketchybar', 'borders', 'blueutil', 'SwitchAudioSource'] if sys.platform == 'darwin' else [],
+        'agents': ['herdr', 'codex', 'claude', 'grok', 'agy', 'opencode'] if sys.platform == 'darwin' else ['herdr', 'codex', 'claude', 'grok', 'agy', 'opencode'],
     }
     for tool in dict.fromkeys(t for group in groups for t in expected[group]):
         check('command: ' + tool, shutil.which(tool) is not None)
@@ -338,6 +343,83 @@ def doctor(groups):
         check('macOS developer preferences', not pending)
         for item in pending:
             print('INFO preference differs: ' + item['domain'] + '/' + item['key'])
+    if 'agents' in groups:
+        # Herdr config installed
+        herdr_config = config / 'herdr/config.toml'
+        check('Herdr config installed', herdr_config.is_file() or herdr_config.is_symlink())
+        # Herdr config parseable
+        if herdr_config.exists():
+            try:
+                import tomllib
+                tomllib.loads(herdr_config.read_text())
+                check('Herdr config parses', True)
+            except (ValueError, OSError):
+                check('Herdr config parses', False)
+        # OpenCode config installed
+        opencode_config = config / 'opencode/opencode.json'
+        check('OpenCode config installed', opencode_config.is_file())
+        # OpenCode config parses and uses NVIDIA directly
+        if opencode_config.exists():
+            try:
+                import json
+                oc = json.loads(opencode_config.read_text())
+                check('OpenCode config parses', True)
+                # Verify NVIDIA provider points directly to integrate.api.nvidia.com
+                nvidia_provider = oc.get('provider', {}).get('nvidia', {})
+                nvidia_options = nvidia_provider.get('options', {})
+                base_url = nvidia_options.get('baseURL', '')
+                check('OpenCode NVIDIA baseURL is integrate.api.nvidia.com', base_url == 'https://integrate.api.nvidia.com/v1')
+                # Verify API key references env var, not hardcoded
+                api_key = nvidia_options.get('apiKey', '')
+                check('OpenCode API key references NVIDIA_API_KEY env', api_key == '{env:NVIDIA_API_KEY}')
+                # Verify default model is Nemotron 3 Ultra
+                model = oc.get('model', '')
+                check('OpenCode default model is Nemotron 3 Ultra', model == 'nvidia/nvidia/nemotron-3-ultra-550b-a55b')
+            except (ValueError, OSError, json.JSONDecodeError):
+                check('OpenCode config parses', False)
+        # NVIDIA_API_KEY presence (report without printing)
+        nvidia_key = os.environ.get('NVIDIA_API_KEY', '')
+        check('NVIDIA_API_KEY present in environment', bool(nvidia_key))
+        if not nvidia_key:
+            print('INFO NVIDIA_API_KEY not set; OpenCode will not be able to authenticate')
+        # Herdr integration status
+        if shutil.which('herdr'):
+            result = subprocess.run(['herdr', 'integration', 'status'], capture_output=True, text=True)
+            check('herdr integration status runs', result.returncode == 0)
+            # Check expected integrations and minimum versions
+            expected_integrations = {
+                'codex': 5,
+                'claude': 6,
+                'grok': 2,
+                'antigravity-cli': 1,
+                'opencode': 5,
+            }
+            for integration, min_version in expected_integrations.items():
+                if integration in result.stdout:
+                    # Extract version from output like "codex: current (v10)"
+                    import re
+                    pattern = rf'{re.escape(integration)}:\s+current\s+\(v(\d+)\)'
+                    match = re.search(pattern, result.stdout)
+                    if match:
+                        version = int(match.group(1))
+                        check(f'Herdr integration: {integration} (v{version} >= v{min_version})', version >= min_version)
+                    else:
+                        check(f'Herdr integration: {integration} (version unknown)', False)
+                else:
+                    check(f'Herdr integration: {integration} (not installed)', False)
+        # Ensure no credential/auth files are managed by dotfiles (symlinked from repo)
+        auth_files = [
+            config / 'opencode/auth.json',
+            home / '.local/share/opencode/auth.json',
+            home / '.codex/auth.json',
+            home / '.claude/.credentials.json',
+            home / '.grok/credentials.json',
+            home / '.gemini/credentials.json',
+        ]
+        for auth_file in auth_files:
+            # Pass if file doesn't exist, or exists but is not a symlink to our repo
+            is_repo_symlink = auth_file.is_symlink() and str(REPO) in os.readlink(auth_file)
+            check(f'Auth file not managed by dotfiles: {auth_file}', not is_repo_symlink)
     return 1 if failed else 0
 
 

@@ -1,0 +1,94 @@
+# herdr configuration — portable preferences for the multi-agent workspace
+# Installed to ~/.config/herdr/config.toml by the agents group.
+
+[theme]
+# Use tokyo-night to match the dotfiles desktop palette (Graphite/nocturne family)
+name = "tokyo-night"
+
+[terminal]
+# Use login shells on macOS for proper environment; non-login elsewhere
+shell_mode = "auto"
+# Inherit CWD from the source pane/workspace
+new_cwd = "follow"
+# Enable Kitty graphics for image rendering in supported terminals
+kitty_graphics = true
+
+[update]
+# Stable channel for production use
+channel = "stable"
+# Background version checks
+version_check = true
+# Background agent-detection manifest updates
+manifest_check = true
+
+[keys]
+# Keep default prefix (ctrl+b) and bindings
+# Herdr's default keybindings are well-designed and match tmux conventions
+
+[ui]
+# Sidebar width tuned for agent names
+sidebar_width = 28
+sidebar_min_width = 20
+sidebar_max_width = 40
+# Start with sidebar expanded for agent visibility
+sidebar_start_collapsed = false
+sidebar_collapsed_mode = "compact"
+# Mobile layout threshold
+mobile_width_threshold = 64
+# Mouse capture for Herdr's UI
+mouse_capture = true
+copy_on_select = true
+host_cursor = "auto"
+redraw_on_focus_gained = true
+mouse_scroll_lines = 3
+confirm_close = true
+prompt_new_tab_name = true
+prompt_new_workspace_name = false
+pane_borders = "auto"
+pane_outer_borders = true
+pane_scrollbars = true
+pane_gaps = true
+# Show agent labels on pane borders for quick identification
+show_agent_labels_on_pane_borders = true
+hide_tab_bar_when_single_tab = false
+tab_bar_position = "top"
+window_title = "{hostname}: {workspace}"
+agent_panel_sort = "spaces"
+status_indicators = "dots"
+accent = "cyan"
+[ui.sidebar.agents]
+row_gap = 0
+rows = [["state_icon", "machine", "workspace", "tab"], ["agent"]]
+[ui.sidebar.spaces]
+row_gap = 0
+rows = [["state_icon", "workspace"], ["branch", "git_status"]]
+
+[ui.toast]
+delivery = "herdr"
+delay_seconds = 1
+[ui.toast.herdr]
+position = "bottom-right"
+[ui.toast.clipboard]
+enabled = true
+position = "bottom-center"
+
+[ui.sound]
+enabled = false
+
+[session]
+# Resume supported AI-agent panes into their native conversation sessions
+resume_agents_on_restore = true
+startup_per_agent_delay_ms = 100
+
+[remote]
+manage_ssh_config = true
+
+[experimental]
+# Save pane screen history across server restarts
+pane_history = true
+# Reveal hidden cursor for CJK IME in known agent panes
+reveal_hidden_cursor_for_cjk_ime = true
+cjk_ime_agents = ["claude", "codex", "opencode", "grok", "antigravity-cli"]
+
+[advanced]
+scrollback_limit_bytes = 10000000

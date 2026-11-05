@@ -37,3 +37,22 @@ Signing.local.xcconfig
 !.decapod/managed/specs/
 !.decapod/managed/specs/*.md
 !.decapod/managed/specs/.manifest.json
+
+# Agent auth/session/runtime state (never tracked)
+.opencode/auth.json
+.opencode/sessions/
+.opencode/repos/
+.codex/auth.json
+.codex/sessions/
+.codex/state.sqlite
+.claude/.credentials.json
+.claude/sessions/
+.grok/credentials.json
+.grok/hooks/
+.gemini/credentials.json
+.gemini/config/hooks/
+.local/share/opencode/
+.local/share/herdr/
+.nvidia_api_key
+*_api_key
+nvapi-*
