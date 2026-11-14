@@ -195,7 +195,7 @@ loads a model. Ollama remains manually started and is not enabled at login.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7`
+- Repository signal fingerprint: `91b862521bbb072beb485d9a0b22c8a63f5969d0bbd2b6c6f4a64616a8866d5c`
 - Significant implementation surfaces: `.config/` (6 files), `.github/` (1 files), `README.md/` (1 files), `scripts/` (16 files), `tests/` (9 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

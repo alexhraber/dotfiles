@@ -58,6 +58,16 @@
         "scripts/desktop-edge.m",
         "scripts/overview-panel.m"
       ]
+    },
+    {
+      "id": "chk:reconcile-decapod-0.144.5",
+      "summary": "Refresh 0.144.5 entrypoints, README namespace wording, and reviewed sources digest",
+      "input_digest": "sha256:19568e178a230ef9e8621e95a0a275c8629568f9fe3e495b430f6f84eac4990c",
+      "proof_refs": [
+        ".decapod/config.toml",
+        "AGENTS.md",
+        "README.md"
+      ]
     }
   ],
   "intents": {
@@ -99,21 +109,21 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented fullscreen TileSpaces fallback, entryPID/activateEntryProcess for -1 NSRunningApplication PIDs, kAXMainWindowAttribute/kAXFocusedWindowAttribute resolution, fullscreen exit settle, full-section DisplayDropZone, and button-down edge reveal suppression.",
-          "reviewed_code_fingerprint": "95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7",
+          "reviewed_code_fingerprint": "91b862521bbb072beb485d9a0b22c8a63f5969d0bbd2b6c6f4a64616a8866d5c",
           "spec_material_hash": "12b603c3039f5c49e606a2ca2b1d800eea4d4b6adda3a2d4d25ca2e6f7153688"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/INTERFACES.md",
           "reason": "Updated Workspaces overview cross-display drag-and-drop contract for full-section DisplayDropZone and SpaceCard forwarding.",
-          "reviewed_code_fingerprint": "95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7",
+          "reviewed_code_fingerprint": "91b862521bbb072beb485d9a0b22c8a63f5969d0bbd2b6c6f4a64616a8866d5c",
           "spec_material_hash": "6712696790e69eda4af9df160222da754fd5528e80118e42c9511ab0d475081b"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Reviewed current changes: numeric PID retention and AXMainWindow/AXFocusedWindow lookup stay in-process using existing Accessibility permission; no new credentials, network surfaces, or TCC entitlements were added.",
-          "reviewed_code_fingerprint": "95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7",
+          "reviewed_code_fingerprint": "91b862521bbb072beb485d9a0b22c8a63f5969d0bbd2b6c6f4a64616a8866d5c",
           "spec_material_hash": "163d2847a7febb165f4813834625a10a02044f43553ca37c91a49721bb02be88"
         }
       ],
@@ -125,16 +135,20 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1794630596Z"
+      "updated_at": "1794631034Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4c35e8934c82b3d3a45d091a475dc01cda39730fbde19111125d8e7e64098014",
+      "artifact_hash": "sha256:6b89b8a0ce3b519e94b875245f253bbba72b419a29f78f91e76b6deed165153d",
       "checks": [
         {
           "name": "controls_access",
+          "status": "passed"
+        },
+        {
+          "name": "decapod_entrypoints",
           "status": "passed"
         },
         {
@@ -151,7 +165,7 @@
         }
       ],
       "completion_claim": "passed",
-      "current_phase": "verified",
+      "current_phase": "validation",
       "custody": {
         "events": [
           {
@@ -179,10 +193,17 @@
             "intent_id": "intent:change_01M7C40YSPMTQ6B9E0R1ZCX72A",
             "kind": "trajectory_step_recorded",
             "sequence": 5
+          },
+          {
+            "detail": "trajectory:branch_01M7C40YXV00SB2CFXQFNHKHRG",
+            "event_id": "event:6",
+            "intent_id": "intent:change_01M7C40YSPMTQ6B9E0R1ZCX72A",
+            "kind": "trajectory_step_recorded",
+            "sequence": 6
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 5,
+        "next_sequence": 6,
         "schema_version": "1.0.0",
         "trajectories": {
           "branch_01M7C40YXV00SB2CFXQFNHKHRG": {
@@ -237,6 +258,27 @@
                 ],
                 "sequence": 5,
                 "validation_findings": []
+              },
+              {
+                "action": "validation",
+                "custody_event_id": "event:6",
+                "observations": [
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "GEMINI.md",
+                  "README.md",
+                  ".decapod/config.toml",
+                  "Regenerated 0.144.5 entrypoints, removed literal .codex token in README.md, and reconciled reviewed_sources_digest in .decapod/config.toml."
+                ],
+                "proof_refs": [
+                  "decapod_entrypoints"
+                ],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 6,
+                "validation_findings": []
               }
             ]
           }
@@ -251,7 +293,8 @@
       "destination": "pull request",
       "evidence": [
         "151 Python tests, clang -Wall -Wextra -Werror, desktop-edge --self-test, and wifi-pane --workspace-self-test passed; live DesktopPanels-c1c0decc95632266.app and DesktopControls-f10001c6179575f8.app rebuilt, TCC verified (accessibility=True, calendar=True), and activated.",
-        "151 Python tests, clang -Wall -Wextra -Werror, desktop-edge --self-test, and wifi-pane --workspace-self-test passed; user confirmed live cross-display drag moved the Electron Waystead window onto the second screen."
+        "151 Python tests, clang -Wall -Wextra -Werror, desktop-edge --self-test, and wifi-pane --workspace-self-test passed; user confirmed live cross-display drag moved the Electron Waystead window onto the second screen.",
+        "Regenerated 0.144.5 entrypoints, removed literal .codex token in README.md, and reconciled reviewed_sources_digest in .decapod/config.toml."
       ],
       "inspected_files": [
         "scripts/desktop-edge.m",
@@ -260,8 +303,14 @@
       ],
       "intent_id": "intent:change_01M7C40YSPMTQ6B9E0R1ZCX72A",
       "modified_files": [
+        ".decapod/config.toml",
         ".decapod/managed/specs/ARCHITECTURE.md",
         ".decapod/managed/specs/INTERFACES.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CODEX.md",
+        "GEMINI.md",
+        "README.md",
         "scripts/desktop-edge.m",
         "scripts/overview-panel.m"
       ],
