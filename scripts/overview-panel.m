@@ -54,12 +54,47 @@ static id axValue(id element,CFStringRef key) {
     CFTypeRef value=NULL;if(!element || AXUIElementCopyAttributeValue((__bridge AXUIElementRef)element,key,&value)!=kAXErrorSuccess)return nil;
     return CFBridgingRelease(value);
 }
+static NSDictionary *fullscreenTile(NSDictionary *space) {
+    NSArray *tiles=[space[@"TileLayoutManager"] isKindOfClass:NSDictionary.class] ? space[@"TileLayoutManager"][@"TileSpaces"] : nil;
+    return [tiles isKindOfClass:NSArray.class] && [tiles.firstObject isKindOfClass:NSDictionary.class] ? tiles.firstObject : nil;
+}
+static NSNumber *fullscreenWindowID(NSDictionary *space,NSArray *occupants) {
+    NSDictionary *tile=fullscreenTile(space),*window=[occupants.firstObject isKindOfClass:NSDictionary.class] ? occupants.firstObject : nil;
+    for(NSNumber *candidate in @[space[@"fs_wid"]?:NSNull.null,tile[@"fs_wid"]?:NSNull.null,tile[@"TileWindowID"]?:NSNull.null,window[(id)kCGWindowNumber]?:NSNull.null])
+        if([candidate isKindOfClass:NSNumber.class] && candidate.unsignedIntValue)return candidate;
+    return nil;
+}
+static NSNumber *fullscreenPID(NSDictionary *space,NSArray *occupants) {
+    NSDictionary *tile=fullscreenTile(space),*window=[occupants.firstObject isKindOfClass:NSDictionary.class] ? occupants.firstObject : nil;
+    for(NSNumber *candidate in @[space[@"pid"]?:NSNull.null,tile[@"pid"]?:NSNull.null,window[(id)kCGWindowOwnerPID]?:NSNull.null])
+        if([candidate isKindOfClass:NSNumber.class] && candidate.intValue>0)return candidate;
+    return nil;
+}
+static pid_t entryPID(NSDictionary *entry) {
+    pid_t pid=[entry[@"pid"] intValue];if(pid>0)return pid;
+    NSRunningApplication *app=entry[@"app"];return (app && !app.terminated && app.processIdentifier>0) ? app.processIdentifier : 0;
+}
+static void activateEntryProcess(NSDictionary *entry) {
+    NSRunningApplication *app=entry[@"app"];if(app && !app.terminated){[app unhide];[app activateWithOptions:0];}
+    pid_t pid=entryPID(entry);if(pid<=0)return;
+    id root=CFBridgingRelease(AXUIElementCreateApplication(pid));
+    if(root){AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)root,.25);AXUIElementSetAttributeValue((__bridge AXUIElementRef)root,kAXFrontmostAttribute,kCFBooleanTrue);}
+}
 static id exactAXWindow(NSDictionary *entry) {
-    NSRunningApplication *app=entry[@"app"];if(!app || app.terminated || !entry[@"window_id"])return nil;
+    pid_t pid=entryPID(entry);if(pid<=0 || !entry[@"window_id"])return nil;
     AXError (*windowID)(AXUIElementRef,CGWindowID *)=dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");if(!windowID)return nil;
-    id root=CFBridgingRelease(AXUIElementCreateApplication(app.processIdentifier));AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)root,.15);
-    id list=axValue(root,kAXWindowsAttribute);if(![list isKindOfClass:NSArray.class])return nil;
-    for(id window in list){CGWindowID identifier=0;if(windowID((__bridge AXUIElementRef)window,&identifier)==kAXErrorSuccess && identifier==[entry[@"window_id"] unsignedIntValue])return window;}
+    id root=CFBridgingRelease(AXUIElementCreateApplication(pid));AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)root,.25);
+    NSMutableArray *candidates=NSMutableArray.new;id list=axValue(root,kAXWindowsAttribute);if([list isKindOfClass:NSArray.class])[candidates addObjectsFromArray:list];
+    id mainWin=axValue(root,kAXMainWindowAttribute);if(mainWin && ![candidates containsObject:mainWin])[candidates addObject:mainWin];
+    id focusedWin=axValue(root,kAXFocusedWindowAttribute);if(focusedWin && ![candidates containsObject:focusedWin])[candidates addObject:focusedWin];
+    for(id window in candidates){CGWindowID identifier=0;if(windowID((__bridge AXUIElementRef)window,&identifier)==kAXErrorSuccess && identifier==[entry[@"window_id"] unsignedIntValue])return window;}
+    if([entry[@"fullscreen"] boolValue] && candidates.count==1)return candidates.firstObject;
+    return nil;
+}
+static id resolveAXWindow(NSDictionary *entry,double timeout) {
+    activateEntryProcess(entry);
+    double end=NSProcessInfo.processInfo.systemUptime+timeout;
+    do{id window=exactAXWindow(entry);if(window)return window;[NSThread sleepForTimeInterval:.04];}while(NSProcessInfo.processInfo.systemUptime<end);
     return nil;
 }
 static NSScreen *screenNamed(NSString *identifier) {
@@ -97,11 +132,24 @@ static void beginEntrySwitch(NSDictionary *entry,dispatch_block_t completion);
     [DFPanelColor(0x11151d) setFill];[shape fill];[DFPanelColor(0x2a3447) setStroke];[shape stroke];
 }
 @end
-@interface SpaceCard : DFPanelButton <NSDraggingSource>
+@interface DisplayDropZone : NSView <NSDraggingDestination>
+@property NSScreen *targetScreen;
+@property NSString *displayIdentifier;
+@property NSString *titleText;
+@property BOOL highlighted;
+@end
+@interface SpaceCard : DFPanelButton <NSDraggingSource,NSDraggingDestination>
 @property NSUInteger index;
+@property (weak) DisplayDropZone *dropZone;
 @end
 @implementation SpaceCard
+- (instancetype)initWithFrame:(NSRect)frame {self=[super initWithFrame:frame];if(self)[self registerForDraggedTypes:@[@"local.dotfiles.desktop.window"]];return self;}
 - (BOOL)isFlipped {return YES;}
+- (BOOL)acceptsCardDrag:(id<NSDraggingInfo>)sender {
+    SpaceCard *source=sender.draggingSource;
+    return [source isKindOfClass:SpaceCard.class] && source.index<spaces.count && self.index<spaces.count
+        && ![spaces[source.index][@"display"] isEqual:spaces[self.index][@"display"]];
+}
 - (void)drawRect:(__unused NSRect)rect {
     if(self.index>=spaces.count)return;
     NSDictionary *entry=spaces[self.index];NSRect bounds=NSInsetRect(self.bounds,1,1);
@@ -136,6 +184,18 @@ static void beginEntrySwitch(NSDictionary *entry,dispatch_block_t completion);
     }
 }
 - (NSDragOperation)draggingSession:(__unused NSDraggingSession *)session sourceOperationMaskForDraggingContext:(__unused NSDraggingContext)context {return NSDragOperationMove;}
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+    if(![self acceptsCardDrag:sender])return NSDragOperationNone;
+    self.dropZone.highlighted=YES;self.dropZone.needsDisplay=YES;return NSDragOperationMove;
+}
+- (void)draggingExited:(__unused id<NSDraggingInfo>)sender {self.dropZone.highlighted=NO;self.dropZone.needsDisplay=YES;}
+- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender {return [self acceptsCardDrag:sender];}
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+    self.dropZone.highlighted=NO;self.dropZone.needsDisplay=YES;SpaceCard *source=sender.draggingSource;if(![self acceptsCardDrag:sender])return NO;
+    NSString *token=[sender.draggingPasteboard stringForType:@"local.dotfiles.desktop.window"];
+    if(![token isEqual:[NSString stringWithFormat:@"%lu:%lu",(unsigned long)revision,(unsigned long)source.index]])return NO;
+    moveWindowToScreen(spaces[source.index],self.dropZone.targetScreen ?: screenNamed(spaces[self.index][@"display"]));return YES;
+}
 - (void)moveMenu:(NSMenuItem *)item {if([item.representedObject[@"revision"] unsignedIntegerValue]==revision)moveWindowToScreen(item.representedObject[@"entry"],item.representedObject[@"screen"]);}
 - (NSMenu *)menuForEvent:(__unused NSEvent *)event {
     if(self.index>=spaces.count)return nil;NSDictionary *entry=spaces[self.index];NSMenu *menu=NSMenu.new;
@@ -146,24 +206,29 @@ static void beginEntrySwitch(NSDictionary *entry,dispatch_block_t completion);
     if(!menu.itemArray.count){NSMenuItem *item=[[NSMenuItem alloc] initWithTitle:@"Connect another display to move this window" action:nil keyEquivalent:@""];item.enabled=NO;[menu addItem:item];}return menu;
 }
 @end
-@interface DisplayDropZone : NSView <NSDraggingDestination>
-@property NSScreen *targetScreen;
-@property NSString *titleText;
-@property BOOL highlighted;
-@end
 @implementation DisplayDropZone
 - (instancetype)initWithFrame:(NSRect)frame {self=[super initWithFrame:frame];if(self)[self registerForDraggedTypes:@[@"local.dotfiles.desktop.window"]];return self;}
 - (BOOL)isFlipped {return YES;}
-- (void)drawRect:(__unused NSRect)rect {
-    NSBezierPath *shape=[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds,1,1) xRadius:10 yRadius:10];[DFPanelColor(self.highlighted ? 0x29313b : 0x202735) setFill];[shape fill];[DFPanelColor(self.highlighted ? 0xb8a6ff : 0x2a3447) setStroke];[shape stroke];
-    NSMutableParagraphStyle *style=NSMutableParagraphStyle.new;style.lineBreakMode=NSLineBreakByTruncatingTail;
-    [self.titleText drawInRect:NSInsetRect(self.bounds,12,12) withAttributes:@{NSFontAttributeName:[NSFont systemFontOfSize:12 weight:NSFontWeightSemibold],NSForegroundColorAttributeName:DFPanelColor(0xe6edf7),NSParagraphStyleAttributeName:style}];
+- (BOOL)acceptsCardDrag:(id<NSDraggingInfo>)sender {
+    SpaceCard *card=sender.draggingSource;
+    return [card isKindOfClass:SpaceCard.class] && card.index<spaces.count && ![spaces[card.index][@"display"] isEqual:self.displayIdentifier];
 }
-- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {if(![sender.draggingSource isKindOfClass:SpaceCard.class])return NSDragOperationNone;self.highlighted=YES;self.needsDisplay=YES;return NSDragOperationMove;}
+- (void)drawRect:(__unused NSRect)rect {
+    if(self.highlighted){
+        NSBezierPath *outline=[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds,1,1) xRadius:12 yRadius:12];
+        [[DFPanelColor(0xb8a6ff) colorWithAlphaComponent:.06] setFill];[outline fill];
+        [DFPanelColor(0xb8a6ff) setStroke];outline.lineWidth=1.5;[outline stroke];
+    }
+    NSBezierPath *shape=[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(1,1,self.bounds.size.width-2,42) xRadius:10 yRadius:10];
+    [DFPanelColor(self.highlighted ? 0x29313b : 0x202735) setFill];[shape fill];[DFPanelColor(self.highlighted ? 0xb8a6ff : 0x2a3447) setStroke];[shape stroke];
+    NSMutableParagraphStyle *style=NSMutableParagraphStyle.new;style.lineBreakMode=NSLineBreakByTruncatingTail;
+    [self.titleText drawInRect:NSMakeRect(13,13,self.bounds.size.width-26,20) withAttributes:@{NSFontAttributeName:[NSFont systemFontOfSize:12 weight:NSFontWeightSemibold],NSForegroundColorAttributeName:DFPanelColor(0xe6edf7),NSParagraphStyleAttributeName:style}];
+}
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {if(![self acceptsCardDrag:sender])return NSDragOperationNone;self.highlighted=YES;self.needsDisplay=YES;return NSDragOperationMove;}
 - (void)draggingExited:(__unused id<NSDraggingInfo>)sender {self.highlighted=NO;self.needsDisplay=YES;}
-- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender {return [sender.draggingSource isKindOfClass:SpaceCard.class];}
+- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender {return [self acceptsCardDrag:sender];}
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
-    self.highlighted=NO;self.needsDisplay=YES;SpaceCard *card=sender.draggingSource;if(![card isKindOfClass:SpaceCard.class] || card.index>=spaces.count)return NO;
+    self.highlighted=NO;self.needsDisplay=YES;SpaceCard *card=sender.draggingSource;if(![self acceptsCardDrag:sender])return NO;
     NSString *token=[sender.draggingPasteboard stringForType:@"local.dotfiles.desktop.window"];
     if(![token isEqual:[NSString stringWithFormat:@"%lu:%lu",(unsigned long)revision,(unsigned long)card.index]])return NO;
     moveWindowToScreen(spaces[card.index],self.targetScreen);return YES;
@@ -222,31 +287,53 @@ static void switchStep(NSNumber *target,NSString *display,NSUInteger attempt,NSU
         switchStep(target,display,attempt+1,token);
     });
 }
+static void activateDisplayEntry(NSDictionary *entry) {
+    if(entryPID(entry)<=0)return;
+    activateEntryProcess(entry);
+    id window=exactAXWindow(entry);
+    if(window){AXUIElementSetAttributeValue((__bridge AXUIElementRef)window,kAXMainAttribute,kCFBooleanTrue);AXUIElementPerformAction((__bridge AXUIElementRef)window,kAXRaiseAction);}
+}
+static void focusStep(NSDictionary *entry,NSNumber *target,NSString *display,NSUInteger attempt,NSUInteger token) {
+    if(token!=revision || !switching)return;
+    NSNumber *current=displayNamed(display)[@"Current Space"][@"ManagedSpaceID"];
+    if([current isEqual:target]){switchStep(target,display,0,token);return;}
+    if(attempt>=4){
+        for(NSDictionary *candidate in spaces)if([candidate[@"display"] isEqual:display] && [candidate[@"ManagedSpaceID"] isEqual:current] && exactAXWindow(candidate)){activateDisplayEntry(candidate);break;}
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,150*NSEC_PER_MSEC),dispatch_get_main_queue(),^{switchStep(target,display,0,token);});return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,120*NSEC_PER_MSEC),dispatch_get_main_queue(),^{focusStep(entry,target,display,attempt+1,token);});
+}
 static void beginEntrySwitch(NSDictionary *entry,dispatch_block_t completion) {
     NSNumber *target=entry[@"ManagedSpaceID"];NSString *display=entry[@"display"];
     if(spaceIndex(displayNamed(display)[@"Spaces"],target)==NSNotFound){failOverview(@"space_closed",@"That workspace has closed. Reopen the overview to refresh.");return;}
     switching=YES;afterSwitch=completion;[panel orderOut:nil];
-    if(![display isEqual:displayIdentifier]){
-        id window=exactAXWindow(entry);
-        if(!window){failOverview(@"focus_unavailable",@"Activate that display first, then choose its workspace.");return;}
-        NSRunningApplication *app=entry[@"app"];[app unhide];AXUIElementSetAttributeValue((__bridge AXUIElementRef)window,kAXMainAttribute,kCFBooleanTrue);AXUIElementPerformAction((__bridge AXUIElementRef)window,kAXRaiseAction);[app activateWithOptions:0];
-        NSUInteger token=revision;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,250*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-            if(token!=revision)return;
-            if([displayNamed(display)[@"Current Space"][@"ManagedSpaceID"] isEqual:target])switchStep(target,display,0,token);
-            else failOverview(@"focus_unavailable",@"Activate that display first, then choose its workspace.");
-        });return;
+    if(![display isEqual:displayIdentifier] && ![displayNamed(display)[@"Current Space"][@"ManagedSpaceID"] isEqual:target]){
+        activateDisplayEntry(entry);focusStep(entry,target,display,0,revision);return;
     }
     switchStep(target,display,0,revision);
 }
 static void chooseSpace(NSUInteger index) {
     if(index>=spaces.count || switching)return;NSDictionary *entry=spaces[index];
-    beginEntrySwitch(entry,^{id window=exactAXWindow(entry);if(window){NSRunningApplication *app=entry[@"app"];[app unhide];AXUIElementSetAttributeValue((__bridge AXUIElementRef)window,kAXMainAttribute,kCFBooleanTrue);AXUIElementPerformAction((__bridge AXUIElementRef)window,kAXRaiseAction);[app activateWithOptions:0];}DFOverviewHide();});
+    beginEntrySwitch(entry,^{id window=resolveAXWindow(entry,.6);if(window){AXUIElementSetAttributeValue((__bridge AXUIElementRef)window,kAXMainAttribute,kCFBooleanTrue);AXUIElementPerformAction((__bridge AXUIElementRef)window,kAXRaiseAction);activateEntryProcess(entry);}DFOverviewHide();});
 }
 static BOOL setAX(id window,CFStringRef key,CFTypeRef value) {return AXUIElementSetAttributeValue((__bridge AXUIElementRef)window,key,value)==kAXErrorSuccess;}
 static BOOL waitFullscreen(id window,BOOL expected,double timeout) {
     double end=NSProcessInfo.processInfo.systemUptime+timeout;
     do{if([axValue(window,CFSTR("AXFullScreen")) boolValue]==expected)return YES;[NSThread sleepForTimeInterval:.04];}while(NSProcessInfo.processInfo.systemUptime<end);return NO;
+}
+static BOOL waitWindowMovable(NSDictionary *entry,id *windowRef,double timeout) {
+    double end=NSProcessInfo.processInfo.systemUptime+timeout;
+    do{
+        NSDictionary *currentSpace=displayNamed(entry[@"display"])[@"Current Space"];
+        BOOL spaceExited=[currentSpace[@"type"] intValue]==0 && ![currentSpace[@"ManagedSpaceID"] isEqual:entry[@"ManagedSpaceID"]];
+        id current=exactAXWindow(entry) ?: *windowRef;Boolean settable=false;
+        BOOL posReady=current && AXUIElementIsAttributeSettable((__bridge AXUIElementRef)current,kAXPositionAttribute,&settable)==kAXErrorSuccess && settable;
+        if(spaceExited && ![axValue(current,CFSTR("AXFullScreen")) boolValue] && posReady){
+            *windowRef=exactAXWindow(entry) ?: current;[NSThread sleepForTimeInterval:.2];*windowRef=exactAXWindow(entry) ?: *windowRef;return YES;
+        }
+        [NSThread sleepForTimeInterval:.05];
+    }while(NSProcessInfo.processInfo.systemUptime<end);
+    return NO;
 }
 static CGRect destinationRect(CGRect screen,CGSize original) {
     CGFloat width=MIN(MAX(160,original.width),MAX(160,screen.size.width-80));
@@ -262,24 +349,42 @@ static void moveWindowToScreen(NSDictionary *entry,NSScreen *screen) {
     if([screenNamed(entry[@"display"]).deviceDescription[@"NSScreenNumber"] unsignedIntValue]==target)return;
     CGRect bounds=CGDisplayBounds(target);
     beginEntrySwitch(entry,^{
-        id window=exactAXWindow(entry);if(!window){failOverview(@"window_unavailable",@"The selected window is no longer available.");return;}
+        id initialWindow=resolveAXWindow(entry,1.2);if(!initialWindow){failOverview(@"window_unavailable",@"The selected window is no longer available.");return;}
         NSUInteger token=revision;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
-            BOOL fullscreen=[axValue(window,CFSTR("AXFullScreen")) boolValue],success=YES;
+            id window=initialWindow;
+            BOOL fullscreen=[axValue(window,CFSTR("AXFullScreen")) boolValue],exited=NO,success=YES;
             id originalPosition=axValue(window,kAXPositionAttribute),originalSize=axValue(window,kAXSizeAttribute);
-            if(fullscreen)success=setAX(window,CFSTR("AXFullScreen"),kCFBooleanFalse) && waitFullscreen(window,NO,3);
+            if(fullscreen){exited=setAX(window,CFSTR("AXFullScreen"),kCFBooleanFalse) && waitWindowMovable(entry,&window,4);success=exited;}
             if(success){
                 CGSize natural=CGSizeMake(bounds.size.width*.7,bounds.size.height*.7);id currentSize=axValue(window,kAXSizeAttribute);
                 if(currentSize && CFGetTypeID((__bridge CFTypeRef)currentSize)==AXValueGetTypeID())AXValueGetValue((__bridge AXValueRef)currentSize,kAXValueCGSizeType,&natural);
-                CGRect destination=destinationRect(bounds,natural);CGPoint position=destination.origin;CGSize size=destination.size;
+                CGRect destination=destinationRect(bounds,natural);CGPoint position=destination.origin,actual=CGPointZero;CGSize size=destination.size,actualSize=size;
                 AXValueRef point=AXValueCreate(kAXValueCGPointType,&position),dimensions=AXValueCreate(kAXValueCGSizeType,&size);
-                // Clamp to the destination before moving, then assert position again.
-                setAX(window,kAXSizeAttribute,dimensions);success=setAX(window,kAXPositionAttribute,point);CFRelease(point);CFRelease(dimensions);
-                [NSThread sleepForTimeInterval:.12];CGPoint actual=CGPointZero;id value=axValue(window,kAXPositionAttribute);
-                success=success && value && CFGetTypeID((__bridge CFTypeRef)value)==AXValueGetTypeID() && AXValueGetValue((__bridge AXValueRef)value,kAXValueCGPointType,&actual) && CGRectContainsPoint(bounds,actual);
+                // Clamp to destination dimensions, move across displays, then assert size and position once settled.
+                double deadline=NSProcessInfo.processInfo.systemUptime+.6;
+                do{
+                    setAX(window,kAXSizeAttribute,dimensions);setAX(window,kAXPositionAttribute,point);
+                    setAX(window,kAXSizeAttribute,dimensions);setAX(window,kAXPositionAttribute,point);
+                    [NSThread sleepForTimeInterval:.12];
+                    id posValue=axValue(window,kAXPositionAttribute),sizeValue=axValue(window,kAXSizeAttribute);
+                    if(sizeValue && CFGetTypeID((__bridge CFTypeRef)sizeValue)==AXValueGetTypeID())AXValueGetValue((__bridge AXValueRef)sizeValue,kAXValueCGSizeType,&actualSize);
+                    if(posValue && CFGetTypeID((__bridge CFTypeRef)posValue)==AXValueGetTypeID() && AXValueGetValue((__bridge AXValueRef)posValue,kAXValueCGPointType,&actual)){
+                        CGPoint center=CGPointMake(actual.x+actualSize.width/2,actual.y+actualSize.height/2);
+                        if(CGRectContainsPoint(bounds,actual) || CGRectContainsPoint(bounds,center)){success=YES;break;}
+                    }
+                    success=NO;
+                }while(NSProcessInfo.processInfo.systemUptime<deadline);
+                CFRelease(point);CFRelease(dimensions);
             }
             if(!success){if(originalSize)setAX(window,kAXSizeAttribute,(__bridge CFTypeRef)originalSize);if(originalPosition)setAX(window,kAXPositionAttribute,(__bridge CFTypeRef)originalPosition);}
-            if(fullscreen){BOOL restored=setAX(window,CFSTR("AXFullScreen"),kCFBooleanTrue) && waitFullscreen(window,YES,3);success=success && restored;}
+            if(fullscreen && (success || exited)){
+                if(success)[NSThread sleepForTimeInterval:.2];
+                window=exactAXWindow(entry) ?: window;
+                BOOL restored=setAX(window,CFSTR("AXFullScreen"),kCFBooleanTrue) && waitFullscreen(window,YES,3.5);
+                if(!restored){[NSThread sleepForTimeInterval:.25];window=exactAXWindow(entry) ?: window;restored=setAX(window,CFSTR("AXFullScreen"),kCFBooleanTrue) && waitFullscreen(window,YES,3.5);}
+                success=success && restored;
+            }
             dispatch_async(dispatch_get_main_queue(),^{if(token!=revision)return;if(success)DFOverviewHide();else failOverview(@"move_failed",@"The app could not complete the move. Check the window and try again.");});
         });
     });
@@ -292,14 +397,29 @@ void DFOverviewShow(void) {
     CFUUIDRef uuid=CGDisplayCreateUUIDFromDisplayID(did);NSString *name=uuid ? CFBridgingRelease(CFUUIDCreateString(NULL,uuid)) : nil;if(uuid)CFRelease(uuid);
     displayIdentifier=name;NSMutableArray *entries=NSMutableArray.new,*groups=NSMutableArray.new;
     NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionAll,kCGNullWindowID));
-    NSMutableDictionary *occupants=NSMutableDictionary.new;NSMutableSet *occupied=NSMutableSet.new;
+    NSMutableDictionary *occupants=NSMutableDictionary.new;NSMutableSet *occupied=NSMutableSet.new,*titled=NSMutableSet.new;
     for(NSDictionary *window in windows){
         if([window[(id)kCGWindowLayer] intValue]!=0)continue;
         NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:[window[(id)kCGWindowOwnerPID] intValue]];
         if(!app || app.activationPolicy!=NSApplicationActivationPolicyRegular || app.processIdentifier==getpid())continue;
         CGRect bounds;if(!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)window[(id)kCGWindowBounds],&bounds) || bounds.size.width<80 || bounds.size.height<60)continue;
         if(copyWindowSpaces){NSArray *membership=CFBridgingRelease(copyWindowSpaces(connectionID(),7,(__bridge CFArrayRef)@[window[(id)kCGWindowNumber]]));
-            for(NSNumber *sid in membership){if(!occupants[sid])occupants[sid]=NSMutableArray.new;[occupants[sid] addObject:window];[occupied addObject:sid];}}
+            BOOL named=[window[(id)kCGWindowName] isKindOfClass:NSString.class] && [window[(id)kCGWindowName] length]>0;
+            for(NSNumber *sid in membership){if(!occupants[sid])occupants[sid]=NSMutableArray.new;[occupants[sid] addObject:window];[occupied addObject:sid];
+                if(named)[titled addObject:[NSString stringWithFormat:@"%@:%@",sid,window[(id)kCGWindowOwnerPID]]];}}
+    }
+    for(NSNumber *sid in [occupants allKeys]){
+        NSMutableArray *filtered=NSMutableArray.new;
+        for(NSDictionary *window in occupants[sid]){
+            BOOL named=[window[(id)kCGWindowName] isKindOfClass:NSString.class] && [window[(id)kCGWindowName] length]>0;
+            if(named || ![titled containsObject:[NSString stringWithFormat:@"%@:%@",sid,window[(id)kCGWindowOwnerPID]]])[filtered addObject:window];
+        }
+        [filtered sortUsingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b){
+            BOOL an=[a[(id)kCGWindowName] isKindOfClass:NSString.class] && [a[(id)kCGWindowName] length]>0;
+            BOOL bn=[b[(id)kCGWindowName] isKindOfClass:NSString.class] && [b[(id)kCGWindowName] length]>0;
+            return an==bn ? NSOrderedSame : an ? NSOrderedAscending : NSOrderedDescending;
+        }];
+        occupants[sid]=filtered;
     }
     for(NSDictionary *display in inventory){
         NSString *identifier=display[@"Display Identifier"];NSScreen *connected=screenNamed(identifier);if(!connected && inventory.count==1)connected=screen;
@@ -310,19 +430,19 @@ void DFOverviewShow(void) {
             NSNumber *sid=space[@"ManagedSpaceID"];if(![sid isKindOfClass:NSNumber.class])continue;
             BOOL fullscreen=[space[@"type"] intValue]!=0;if(!fullscreen)desktop++;
             if(copyWindowSpaces && !includeSpace(@{@"ManagedSpaceID":sid,@"fullscreen":@(fullscreen)},occupied))continue;
-            NSArray *members=fullscreen ? @[@{}] : occupants[sid] ?: @[@{}];
+            NSArray *items=occupants[sid],*members=fullscreen ? @[@{}] : (items.count ? items : @[@{}]);
             for(NSDictionary *window in members){
                 if(entries.count>=96)break;
-                pid_t pid=fullscreen ? [space[@"pid"] intValue] : [window[(id)kCGWindowOwnerPID] intValue];
-                NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+                pid_t pid=fullscreen ? [fullscreenPID(space,items) intValue] : [window[(id)kCGWindowOwnerPID] intValue];
+                NSRunningApplication *app=pid>0 ? [NSRunningApplication runningApplicationWithProcessIdentifier:pid] : nil;
                 NSString *title=window[(id)kCGWindowName];
-                if(fullscreen){NSArray *tiles=space[@"TileLayoutManager"][@"TileSpaces"];title=tiles.firstObject[@"name"];}
+                if(fullscreen){NSString *tileName=fullscreenTile(space)[@"name"];title=[tileName isKindOfClass:NSString.class] && tileName.length ? tileName : ([items.firstObject isKindOfClass:NSDictionary.class] ? items.firstObject[(id)kCGWindowName] : nil);}
                 if(![title isKindOfClass:NSString.class] || !title.length)title=app.localizedName ?: @"Desktop";
                 if(title.length>180)title=[title substringToIndex:180];
                 NSMutableDictionary *entry=[@{@"ManagedSpaceID":sid,@"title":title,@"fullscreen":@(fullscreen),@"display":identifier,
                     @"desktop":fullscreen ? @"Full screen" : [NSString stringWithFormat:@"Desktop %lu",(unsigned long)desktop],
                     @"current":@([sid isEqual:display[@"Current Space"][@"ManagedSpaceID"]])} mutableCopy];
-                if(app)entry[@"app"]=app;NSNumber *wid=fullscreen ? space[@"fs_wid"] : window[(id)kCGWindowNumber];if(wid)entry[@"window_id"]=wid;
+                if(pid>0)entry[@"pid"]=@(pid);if(app)entry[@"app"]=app;NSNumber *wid=fullscreen ? fullscreenWindowID(space,items) : window[(id)kCGWindowNumber];if(wid)entry[@"window_id"]=wid;
                 [indexes addObject:@(entries.count)];[entries addObject:entry];
             }
         }
@@ -339,7 +459,7 @@ void DFOverviewShow(void) {
     [panel setFrame:NSMakeRect(NSMidX(screen.frame)-width/2,NSMidY(screen.frame)-height/2,width,height) display:NO];
     OverviewSurface *view=[[OverviewSurface alloc] initWithFrame:NSMakeRect(0,0,width,height)];panel.contentView=view;
     heading(view,@"Workspaces",NSMakeRect(28,22,width-240,30),24,0xe6edf7);
-    heading(view,@"Drag a window to a display header to move it. Right-click a card for Move to…",NSMakeRect(29,54,width-58,18),11,0x94a3b8);
+    heading(view,@"Drag a window anywhere in another display section to move it. Right-click a card for Move to…",NSMakeRect(29,54,width-58,18),11,0x94a3b8);
     if(!actions)actions=OverviewActions.new;
     NSButton *displayButton=[NSButton buttonWithTitle:@"Display controls…" target:actions action:@selector(displayControls:)];displayButton.frame=NSMakeRect(width-268,26,140,28);displayButton.bezelStyle=NSBezelStyleRounded;[view addSubview:displayButton];
     NSButton *close=[NSButton buttonWithTitle:@"Close  ×" target:actions action:@selector(close:)];close.frame=NSMakeRect(width-112,26,88,28);close.bezelStyle=NSBezelStyleRounded;[view addSubview:close];
@@ -349,13 +469,14 @@ void DFOverviewShow(void) {
     for(NSUInteger i=0;i<spaces.count;i++)[cards addObject:(id)NSNull.null];
     CGFloat y=0;
     for(NSDictionary *group in displayGroups){
-        DisplayDropZone *zone=[[DisplayDropZone alloc] initWithFrame:NSMakeRect(28,y+8,width-56,44)];zone.targetScreen=group[@"screen"];
+        NSArray *indexes=group[@"indexes"];CGFloat sectionHeight=72+MAX(1,ceil(indexes.count/3.0))*204;
+        DisplayDropZone *zone=[[DisplayDropZone alloc] initWithFrame:NSMakeRect(28,y+8,width-56,sectionHeight-16)];zone.targetScreen=group[@"screen"];zone.displayIdentifier=group[@"identifier"];
         NSScreen *target=group[@"screen"];zone.titleText=[NSString stringWithFormat:@"%@   ·   %.0f × %.0f%@   ·   Drop here to move",group[@"name"],target.frame.size.width,target.frame.size.height,target==NSScreen.mainScreen ? @"   ·   Main" : @""];
-        [content addSubview:zone];NSArray *indexes=group[@"indexes"];
+        [content addSubview:zone];
         for(NSUInteger n=0;n<indexes.count;n++){NSUInteger i=[indexes[n] unsignedIntegerValue];NSRect frame=cardFrame(n,columns,width);frame.origin.y+=y-16;
-            SpaceCard *card=[[SpaceCard alloc] initWithFrame:frame];card.index=i;card.target=card;card.action=@selector(choose:);card.accessibilityLabel=spaces[i][@"title"];[content addSubview:card];cards[i]=card;}
+            SpaceCard *card=[[SpaceCard alloc] initWithFrame:frame];card.index=i;card.dropZone=zone;card.target=card;card.action=@selector(choose:);card.accessibilityLabel=spaces[i][@"title"];[content addSubview:card];cards[i]=card;}
         if(!indexes.count)heading(content,@"No open windows — empty desktops are hidden. Drop a window here to use this display.",NSMakeRect(40,y+82,width-80,30),12,0x94a3b8);
-        y+=72+MAX(1,ceil(indexes.count/3.0))*204;
+        y+=sectionHeight;
     }
     if(!displayGroups.count){overviewError=@"spaces_unavailable";heading(content,@"Display map is unavailable. Close and retry.",NSMakeRect(28,30,width-56,24),14,0x94a3b8);}
     scroll.documentView=content;[view addSubview:scroll];
@@ -378,7 +499,7 @@ void DFOverviewShow(void) {
                     if(window.windowLayer!=0 || window.frame.size.width<80 || window.frame.size.height<60 || window.owningApplication.processID==getpid())continue;
                     BOOL matches=[entry[@"window_id"] unsignedIntValue]==window.windowID;
                     if(!entry[@"window_id"] && copyWindowSpaces){NSArray *membership=CFBridgingRelease(copyWindowSpaces(connectionID(),7,(__bridge CFArrayRef)@[@(window.windowID)]));matches=[membership containsObject:entry[@"ManagedSpaceID"]];}
-                    if(matches){entry[@"capture"]=window;NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:window.owningApplication.processID];if(app)entry[@"app"]=app;break;}
+                    if(matches){entry[@"capture"]=window;if(!entry[@"window_id"])entry[@"window_id"]=@(window.windowID);if(window.owningApplication.processID>0)entry[@"pid"]=@(window.owningApplication.processID);NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:window.owningApplication.processID];if(app)entry[@"app"]=app;break;}
                 }
             }redrawSelection();
         });
@@ -427,5 +548,12 @@ int DFOverviewSelfTest(void) {
         if(!CGRectContainsRect(display,destination))return 1;
     }
     CGRect retained=destinationRect(CGRectMake(-1920,0,1920,1080),CGSizeMake(640,480));if(retained.size.width!=640 || retained.size.height!=480)return 1;
-    puts("Overview: Space identity, empty Desktop filtering, grid and multi-monitor move geometry passed.");return 0;
+    if(![fullscreenWindowID(@{@"fs_wid":@99},nil) isEqual:@99]
+       || ![fullscreenWindowID(@{@"TileLayoutManager":@{@"TileSpaces":@[@{@"fs_wid":@304,@"TileWindowID":@304,@"pid":@1854}]}},nil) isEqual:@304]
+       || ![fullscreenWindowID(@{@"TileLayoutManager":@{@"TileSpaces":@[@{@"TileWindowID":@512}]}},nil) isEqual:@512]
+       || ![fullscreenWindowID(@{},@[@{(id)kCGWindowNumber:@777}]) isEqual:@777]
+       || ![fullscreenPID(@{@"TileLayoutManager":@{@"TileSpaces":@[@{@"pid":@1854}]}},nil) isEqual:@1854]
+       || ![fullscreenPID(@{},@[@{(id)kCGWindowOwnerPID:@4321}]) isEqual:@4321]
+       || entryPID(@{@"pid":@65440})!=65440 || entryPID(@{})!=0)return 1;
+    puts("Overview: Space identity, empty Desktop filtering, tile window fallback, grid and multi-monitor move geometry passed.");return 0;
 }

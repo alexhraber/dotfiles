@@ -447,7 +447,7 @@ Generated capability obligations: `persistent-state` is declared for this projec
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83`
+- Repository signal fingerprint: `95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7`
 - Significant implementation surfaces: `.config/` (6 files), `.github/` (1 files), `README.md/` (1 files), `scripts/` (16 files), `tests/` (9 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -539,10 +539,19 @@ MultitouchSupport, recognizes dominant vertical movement once per touch sequence
 and restarts subscriptions after wake. A session event tap owns Control-Up and
 suppresses three-contact scrolling without consuming normal two-finger scrolls.
 `overview-panel.m` groups WindowServer membership by monitor and native Space,
-uses in-process drag tokens for transfers, and resolves AX windows by exact CG
-window ID. Transfers validate a live target screen, temporarily exit fullscreen
-when necessary, move/clamp via AX, and restore fullscreen. Identity failures
-produce explicit custom-view status; no unrelated window is substituted.
+resolving fullscreen window IDs and PIDs from `fs_wid`/`pid`,
+`TileLayoutManager.TileSpaces` (`fs_wid`, `TileWindowID`, `pid`), titled-first
+`occupants`, and `SCShareableContent` backfills. Full-section `DisplayDropZone`
+views and cross-display `SpaceCard` drop forwarding use in-process drag tokens
+for transfers across monitors, while `beginEntrySwitch`/`focusStep` activates the
+target display app without rejecting inactive-Space windows whose AX elements
+appear only after switching. `moveWindowToScreen`, `activateDisplayEntry`, and `chooseSpace` resolve AX windows by exact
+CG window ID via `entryPID`/`activateEntryProcess`, `exactAXWindow` (inspecting
+`kAXWindowsAttribute`, `kAXMainWindowAttribute`, and `kAXFocusedWindowAttribute`), and
+`resolveAXWindow` (storing positive numeric PIDs from `fullscreenPID`, `kCGWindowOwnerPID`, and `SCWindow.owningApplication.processID` so `AXUIElementCreateApplication` and `kAXFrontmostAttribute` work even when `NSRunningApplication.processIdentifier` is `-1` on spawned app processes such as Electron), wait via `waitWindowMovable` until macOS completes exiting the fullscreen Space (`type == 0`) and marks `kAXPositionAttribute` settable before clamping/re-applying destination bounds, and restore fullscreen once positioned. `desktop-edge.m` suppresses top-bar and
+bottom-dock edge reveal while mouse buttons are held down so pointer drags across
+connected display seams are uninterrupted. Identity failures produce explicit
+custom-view status; no unrelated window is substituted.
 
 Display discovery traverses bounded AX roots for both ControlCenter and macOS
 27 MenuBarAgent. Closing toggles the original menu extra rather than sending

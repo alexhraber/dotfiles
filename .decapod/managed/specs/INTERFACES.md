@@ -265,7 +265,7 @@ can leave partial state; the backup manifest remains the recovery input.
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83`
+- Repository signal fingerprint: `95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7`
 - Significant implementation surfaces: `.config/` (6 files), `.github/` (1 files), `README.md/` (1 files), `scripts/` (16 files), `tests/` (9 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
@@ -327,7 +327,11 @@ guarded restoration owns only that scalar leaf and preserves sibling bindings.
 
 Three-finger up/down also open/dismiss the Workspaces view. The main status
 includes gesture device/recognition counts, with no touch coordinates or history.
-Card drag/drop and Move to actions target connected monitor headers; Display
-controls opens the existing custom sharing pane. Exact AX identity and live
-screen presence are required for a move. Screen/Space changes dismiss ordinary
-overviews; in-progress owned switch/move transactions retain their bounded state.
+Card drag/drop (anywhere in another display's section header, body, or cards)
+and Move to actions transfer windows across live displays using fullscreen tile
+and occupant metadata fallback, cross-display inactive-Space activation, and
+fullscreen-exit Space/AX-settability synchronization; Display controls opens the
+existing custom sharing pane. Exact AX identity and live screen presence are
+required for a move, and pointer-held drags suppress bar/dock edge reveal in
+`desktop-edge.m`. Screen/Space changes dismiss ordinary overviews; in-progress
+owned switch/move transactions retain their bounded state.

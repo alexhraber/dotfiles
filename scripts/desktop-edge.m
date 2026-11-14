@@ -424,7 +424,7 @@ static void dockTick(double now, NSPoint pointer) {
     for (NSScreen *screen in NSScreen.screens) {
         if (NSPointInRect(pointer,dockRevealRect(screen.frame,dockView.apps.count))) target = screen;
     }
-    if (target && dockView.apps.count && !dockPresented) {
+    if (target && dockView.apps.count && !dockPresented && NSEvent.pressedMouseButtons == 0) {
         if (missionControlWindow()) { enterMissionControl(); return; }
         if (!dockEdgeSince) dockEdgeSince = now;
         if (now-dockEdgeSince<0.08) return;
@@ -654,7 +654,7 @@ static void tick(void) {
         // Includes bar, notch, and a little exit hysteresis.
         if (distance >= 0 && distance <= 58) inside = YES;
     }
-    if (!visible && edge) {
+    if (!visible && edge && NSEvent.pressedMouseButtons == 0) {
         if (missionControlWindow()) { enterMissionControl(); return; }
         if (!setVisible(YES)) { healthy = NO; nativeMenu(NO); }
         awaySince = 0;
