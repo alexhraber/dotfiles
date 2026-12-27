@@ -56,6 +56,14 @@
       "proof_refs": [
         "decapod state verify: verified_ok=true (36 tables, 0 mismatches, 25.9 MiB -> 558 KiB)"
       ]
+    },
+    {
+      "id": "cp-reconcile-gates",
+      "summary": "Reconcile .gitignore memoria rules, reviewed_sources_digest, and README.md CODEX_HOME references for v0.204.0 validation gates",
+      "input_digest": "sha256:8db9e54b2fcda294aa60a7cb6cea0db60a8f7a2ab9b96bc681b9f5feec34644b",
+      "proof_refs": [
+        "decapod init --proof --dry-run: sha256:9eb456feace1ddab453fc66cfe5d2fe503a79b49c2903dfa89c3fae88ad2dc84"
+      ]
     }
   ],
   "intents": {
@@ -100,32 +108,32 @@
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
           "reason": "Documented 4-plane Memoria Git sidecar store boundaries and verified v0.204.0 lift-and-shift ETL receipt (36 tables, 42,408 -> 5,070 rows, 558,528-byte bare sidecar)",
-          "reviewed_code_fingerprint": "95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7",
-          "reviewed_diff_fingerprint": "65245564852c879fc67368177e98bcce559f44c7c58c5ca01f41a16752d4f840",
+          "reviewed_code_fingerprint": "65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d",
+          "reviewed_diff_fingerprint": "c14fa4c2649f191610aaf8725d1097a951941045f59515a7eb74d16c75aa5c69",
           "spec_material_hash": "e508fa9803e2e0dd76af5fb8e58ba7c1bc6f4830a1d5160b7410ba9e8be58690"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "CLI installer, restore manifest, desktop panels, and AI lifecycle interfaces are unchanged by internal Decapod control-plane state backend migration",
-          "reviewed_code_fingerprint": "95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7",
-          "reviewed_diff_fingerprint": "65245564852c879fc67368177e98bcce559f44c7c58c5ca01f41a16752d4f840",
+          "reason": "CLI installer, restore manifest, desktop panels, and AI lifecycle interfaces remain unchanged; README.md uses CODEX_HOME consistently",
+          "reviewed_code_fingerprint": "65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d",
+          "reviewed_diff_fingerprint": "c14fa4c2649f191610aaf8725d1097a951941045f59515a7eb74d16c75aa5c69",
           "spec_material_hash": "37ae515318901774d8d03e50c4d543007ac50135f9e54adc78d316afc6412225"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/OPERATIONS.md",
           "reason": "Recorded Decapod v0.204.0 lift-and-shift ETL receipt (#21), pre-v1 rollback backup custody, push-before-decapod ref safety, and zero-recurrence guarantee",
-          "reviewed_code_fingerprint": "95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7",
-          "reviewed_diff_fingerprint": "65245564852c879fc67368177e98bcce559f44c7c58c5ca01f41a16752d4f840",
+          "reviewed_code_fingerprint": "65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d",
+          "reviewed_diff_fingerprint": "c14fa4c2649f191610aaf8725d1097a951941045f59515a7eb74d16c75aa5c69",
           "spec_material_hash": "6205cda1ac503ae6ee47afeb339017af626d43f96520e87e148a36b64827dcfb"
         },
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
           "reason": "Documented private Memoria sidecar boundary (alexhraber/dotfiles.decapod, private_only=true, isPrivate=true) and host-local exclusion of Plane 4 witnesses and pre-v1 SQLite backup",
-          "reviewed_code_fingerprint": "95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7",
-          "reviewed_diff_fingerprint": "65245564852c879fc67368177e98bcce559f44c7c58c5ca01f41a16752d4f840",
+          "reviewed_code_fingerprint": "65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d",
+          "reviewed_diff_fingerprint": "c14fa4c2649f191610aaf8725d1097a951941045f59515a7eb74d16c75aa5c69",
           "spec_material_hash": "cb6b4687445d1788533d57b7f43d2b2af5a6a1d1e683232dc862fc6290898a7c"
         }
       ],
@@ -137,13 +145,13 @@
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1798329982Z"
+      "updated_at": "1798330240Z"
     },
     "trajectory": {
       "active_boundaries": [
         "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:4af41e224556afffa1d7fdf50ba54fd8dea7e781ed95bde49ecef47e00bd3e62",
+      "artifact_hash": "sha256:1fd7794d04d3ce972e790e0ef617e6565b069ed60ebf9553c705feb9fd6f0136",
       "checks": [
         {
           "name": "private-sidecar-remote",
@@ -179,10 +187,17 @@
             "intent_id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MATCTCV2W1ATJHD3M83B00X0",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
+        "next_sequence": 5,
         "schema_version": "1.1.0",
         "trajectories": {
           "branch_01MATCTCV2W1ATJHD3M83B00X0": {
@@ -227,12 +242,30 @@
                 ],
                 "sequence": 4,
                 "validation_findings": []
+              },
+              {
+                "action": "verify",
+                "command": "decapod init --proof --dry-run",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".gitignore",
+                  ".decapod/config.toml",
+                  "README.md",
+                  "Added .decapod/memoria/*.lock and .decapod/memoria/.local* .gitignore rules, reconciled reviewed_sources_digest (sha256:9eb456fe...), and normalized README.md Codex home paths to CODEX_HOME for Namespace Purge Gate"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
+                "validation_findings": []
               }
             ]
           }
         }
       },
       "declared_commands": [
+        "decapod init --proof --dry-run",
         "decapod rpc --op specs.refresh",
         "decapod state migrate --dir /Users/arx/src/dotfiles --dry-run --format json",
         "decapod state migrate --dir /Users/arx/src/dotfiles --format json",
@@ -241,6 +274,7 @@
       ],
       "destination": "pull request",
       "evidence": [
+        "Added .decapod/memoria/*.lock and .decapod/memoria/.local* .gitignore rules, reconciled reviewed_sources_digest (sha256:9eb456fe...), and normalized README.md Codex home paths to CODEX_HOME for Namespace Purge Gate",
         "decapod state verify: verified_ok=true, tables_checked=36, row_count_mismatches=[], sha256_mismatches=[], backup_sha256_intact=true (source_db_bytes=25948160, sidecar_disk_bytes=558528, reclaimed_broker_read_rows=37338, reclaimed_bytes_est=13681112)",
         "gh repo view alexhraber/dotfiles.decapod: isPrivate=true, 40 refs/decapod/* on origin"
       ],
@@ -266,7 +300,8 @@
         "AGENTS.md",
         "CLAUDE.md",
         "CODEX.md",
-        "GEMINI.md"
+        "GEMINI.md",
+        "README.md"
       ],
       "next_transitions": [
         "Refine plan and declare falsifiable checks"

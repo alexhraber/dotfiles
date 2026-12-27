@@ -28,6 +28,9 @@ Signing.local.xcconfig
 
 .decapod/data
 .decapod/data/*
+.decapod/memoria/*.lock
+.decapod/memoria/.local
+.decapod/memoria/.local/*
 .decapod/.stfolder
 .decapod/workspaces
 .decapod/managed/*

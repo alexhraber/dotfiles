@@ -680,7 +680,7 @@ Herdr
 - **Herdr** — Terminal workspace manager that hosts panes for each agent. Native
   sessions are preserved and resumed where supported (`resume_agents_on_restore`).
 - **Codex** — OpenAI Codex CLI. Portable preferences tracked; Herdr integration
-  installs `~/.codex/herdr-agent-state.sh` for session reporting.
+  installs `$CODEX_HOME/herdr-agent-state.sh` for session reporting.
 - **Claude Code** — Anthropic's terminal coding agent. Installed via Homebrew cask.
   Herdr integration installs `~/.claude/hooks/herdr-agent-state.sh`.
 - **Grok** — xAI's Grok CLI (`grok`). Installed via npm (`@xai-official/grok`).
@@ -753,7 +753,7 @@ No authentication material enters Git:
 
 - `NVIDIA_API_KEY` / `nvapi-*` — environment only
 - OpenCode `~/.local/share/opencode/auth.json` — local, untracked
-- Codex `~/.codex/auth.json`, sessions — local, untracked
+- Codex `$CODEX_HOME/auth.json`, sessions — local, untracked
 - Claude `~/.claude/.credentials.json`, sessions — local, untracked
 - Grok `~/.grok/credentials.json` — local, untracked
 - Antigravity/Gemini `~/.gemini/credentials.json` — local, untracked
