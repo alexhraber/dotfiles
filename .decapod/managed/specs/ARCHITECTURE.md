@@ -383,6 +383,13 @@ configured with Podman as the intended runtime; all VM starts must be headless.
 Repository proof uses Decapod's supported repository-local profile with reviewed
 commands and toolchain declarations. Hosted CI execution is a separate result.
 
+Decapod control-plane state uses the 4-plane Memoria Git sidecar topology
+(`[repo].backend = "local"` + `[state] backend = "sidecar"`, `suffix = ".decapod"`,
+`remote_url = "https://github.com/alexhraber/dotfiles.decapod.git"`, `private_only = true`):
+- **Plane 1 (`alexhraber/dotfiles`, `main`)**: Declarative configuration, `.decapod/config.toml`, `.decapod/governance.json`, and signed living specs (`.decapod/managed/specs/*.md`).
+- **Planes 2 & 3 (private bare Git sidecar `alexhraber/dotfiles.decapod`)**: Task frontier, remote CAS leases (`refs/decapod/leases/*`), governance streams, knowledge, and migrated SQLite table export refs (`refs/decapod/migration/sqlite-export/*`). Operational state mutations never pollute `alexhraber/dotfiles`.
+- **Plane 4 (host-local witness custody)**: `.decapod/data/witnesses.db` stays outside Git; legacy `.decapod/data/decapod.db` (`25,948,160` bytes, `sha256:09cb3599ef252b9b6bb6fc086af38d20d8f6ca135407d29c19b5b1893e343119`) was retired via verified `decapod 0.204.0` lift-and-shift ETL (`Closes #21`: 36 tables, 42,408 source rows -> 5,070 exported rows, 37,338 ephemeral broker-read rows / ~13,681,112 bytes reclaimed, 29 active + 6 archived tasks, 0 row/SHA-256 mismatches, bare sidecar `558,528` bytes live) with intact pre-v1 rollback backup `.decapod/data/decapod.db.pre-v1-backup`.
+
 ## Topology
 
 ```text
@@ -443,11 +450,20 @@ Generated capability obligations: `persistent-state` is declared for this projec
 - Migration and rollback treatment MUST match the selected storage technology
 <!-- decapod:capability-overlay:persistent-state:end -->
 
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- Core modules (0): none detected
+- Plugin/extension modules (0): none detected
+- Build manifests (0): none detected
+<!-- decapod:codebase-contract:end -->
+
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83`
+- Repository signal fingerprint: `95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7`
 - Significant implementation surfaces: `.config/` (6 files), `.github/` (1 files), `README.md/` (1 files), `scripts/` (16 files), `tests/` (9 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

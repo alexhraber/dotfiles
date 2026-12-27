@@ -93,3 +93,11 @@ declared_sources = []
 
 [decision]
 provider = "none"
+
+[state]
+backend = "sidecar"
+suffix = ".decapod"
+remote_url = "https://github.com/alexhraber/dotfiles.decapod.git"
+remote_provisioning = "manual"
+private_only = true
+sync_interval_secs = 30

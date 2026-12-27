@@ -33,6 +33,7 @@ Signing.local.xcconfig
 .decapod/managed/*
 !.decapod/data/
 !.decapod/managed/
+!.decapod/managed/.manifest.json
 !.decapod/managed/Dockerfile.decapod
 !.decapod/managed/specs/
 !.decapod/managed/specs/*.md

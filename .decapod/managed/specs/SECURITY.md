@@ -7,7 +7,12 @@ specifications. It never tracks SSH private keys, Codex auth.json, session logs,
 SQLite databases, model weights, Podman disks, cloud tokens, or runtime caches.
 .codex uses an explicit tracked-file allowlist; generated local files are ignored.
 Decapod runtime data and workspaces are ignored; its config, governance and
-supported authored/generated specification surfaces are versioned.
+supported authored/generated specification surfaces are versioned. Operational
+Decapod state (Planes 2 & 3) lives exclusively in the private sibling Memoria
+Git sidecar `alexhraber/dotfiles.decapod` (`[state] private_only = true`,
+verified `isPrivate: true`), while Plane 4 witnesses (`.decapod/data/witnesses.db`)
+and the pre-v1 rollback backup (`.decapod/data/decapod.db.pre-v1-backup`) remain
+host-local and excluded from both `alexhraber/dotfiles` and `alexhraber/dotfiles.decapod`.
 
 Backup directories are private (0700). Copied Codex and local Git files are
 0600. Backups may contain prior local configuration and remain outside Git.
@@ -191,11 +196,18 @@ old directory/link, and refuses later pointer edits. Environment/model stores
 and manifests stay outside Git. Neither this operation nor shell initialization
 loads a model. Ollama remains manually started and is not enabled at login.
 
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- Security/policy/auth surfaces (0): none detected
+<!-- decapod:codebase-contract:end -->
+
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83`
+- Repository signal fingerprint: `95356813fb2ef527c6322428b224fa12651aec49aeb12f8267954bcc0c74e3b7`
 - Significant implementation surfaces: `.config/` (6 files), `.github/` (1 files), `README.md/` (1 files), `scripts/` (16 files), `tests/` (9 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->
