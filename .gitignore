@@ -28,11 +28,15 @@ Signing.local.xcconfig
 
 .decapod/data
 .decapod/data/*
+.decapod/memoria/*.lock
+.decapod/memoria/.local
+.decapod/memoria/.local/*
 .decapod/.stfolder
 .decapod/workspaces
 .decapod/managed/*
 !.decapod/data/
 !.decapod/managed/
+!.decapod/managed/.manifest.json
 !.decapod/managed/Dockerfile.decapod
 !.decapod/managed/specs/
 !.decapod/managed/specs/*.md

@@ -47,7 +47,7 @@ validation_buildkite_preflights = false
 
 [proof.required_profile]
 id = "repo.pr-readiness.v1"
-reviewed_sources_digest = "sha256:6c1b4fa268852aca6e4ceeb443a47c23659763b8ba3efb99ce177935ce4af084"
+reviewed_sources_digest = "sha256:9eb456feace1ddab453fc66cfe5d2fe503a79b49c2903dfa89c3fae88ad2dc84"
 
 [proof.repository_contract]
 reviewed_commands_digest = "sha256:acd8fe8534bb79464e6564ce832860acb1de5acb3de926ff9f6f7b92a32e89fa"
@@ -93,3 +93,11 @@ declared_sources = []
 
 [decision]
 provider = "none"
+
+[state]
+backend = "sidecar"
+suffix = ".decapod"
+remote_url = "https://github.com/alexhraber/dotfiles.decapod.git"
+remote_provisioning = "manual"
+private_only = true
+sync_interval_secs = 30

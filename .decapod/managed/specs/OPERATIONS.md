@@ -37,6 +37,17 @@ Follow Decapod's task/workspace lifecycle for agent coordination. Its generated
 state is managed through CLI/RPC. Repository-local proof and hosted CI remain
 separate evidence; inspect actual validation results before publication.
 
+## Decapod v0.204.0 Memoria Sidecar Cutover (`#21`)
+
+Control-plane state was migrated from legacy SQLite `.decapod/data/decapod.db`
+to the private bare Memoria Git sidecar `alexhraber/dotfiles.decapod` using
+host `decapod 0.204.0` (`/opt/homebrew/bin/decapod`):
+- **Source SQLite DB**: `/Users/arx/src/dotfiles/.decapod/data/decapod.db` (`25,948,160` bytes / `24.75 MiB`; `sha256:09cb3599ef252b9b6bb6fc086af38d20d8f6ca135407d29c19b5b1893e343119`).
+- **Pre-v1 Rollback Backup**: `.decapod/data/decapod.db.pre-v1-backup` (`backup_sha256_intact: true`, matching SHA-256) retained locally outside Git for emergency rollback (`decapod state rollback`).
+- **Migration & Independent Verification**: `decapod state migrate` + fresh-process `decapod state verify` confirmed `verified_ok: true`, `tables_checked: 36`, `row_count_mismatches: []`, `sha256_mismatches: []`; `42,408` source rows -> `5,070` exported rows; `37,338` ephemeral broker-read rows reclaimed (`~13,681,112` bytes / `13.05 MiB` est.); `29` active tasks migrated and `6` completed tasks archived (`0` approvals, `0` knowledge entries, `0` Plane-4 witness rows).
+- **Live Sidecar Store & Ref Safety**: Bare Git store at `/Users/arx/src/dotfiles.decapod` (`558,528` bytes live vs `25,948,160` bytes SQLite — `97.85%` live-store reduction), pushed immediately via explicit `refs/decapod/*:refs/decapod/*` (never `--all`) to private remote `https://github.com/alexhraber/dotfiles.decapod` (`isPrivate: true`, verified non-zero remote refs before any subsequent `decapod` command so `fetch_control_refs` cannot prune local refs).
+- **Zero-Recurrence & Root Isolation**: Post-cutover `decapod state status` reports `physical_state_backend = "sidecar"` and `legacy_sqlite_bytes = null`; `decapod.db` is never recreated during normal Decapod operations or `decapod validate`, and root personal working-tree edits remain untouched (`INV-ROOT-ISOLATION`).
+
 ## Incident Response
 
 Desktop configuration installation starts nothing. Explicitly enable with
@@ -117,11 +128,18 @@ Generated capability obligations: `persistent-state` is declared for this projec
 - Migration health checks and rollback triggers
 <!-- decapod:capability-overlay:persistent-state:end -->
 
+<!-- decapod:codebase-contract:start -->
+
+## Codebase Contract Snapshot
+
+- Operational/deployment/workflow surfaces (1): `.github/workflows/check.yml`
+<!-- decapod:codebase-contract:end -->
+
 <!-- decapod:codebase-attestation:start -->
 
 ## Codebase Attestation
 
-- Repository signal fingerprint: `139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83`
+- Repository signal fingerprint: `65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d`
 - Significant implementation surfaces: `.config/` (6 files), `.github/` (1 files), `README.md/` (1 files), `scripts/` (16 files), `tests/` (9 files)
 - Refreshed from the current codebase by `decapod rpc --op specs.refresh`
 <!-- decapod:codebase-attestation:end -->

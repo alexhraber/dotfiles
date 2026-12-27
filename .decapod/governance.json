@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "baseline": {
-    "accepted_commit": "22923d99d8bf38aef960a5a6d255785e89e7d2d0",
+    "accepted_commit": "1e414463ffa9b536695c8f1ae0f787468840f153",
     "unresolved": {
       "claim:actual-app-menus": {
         "falsifier": "Native action guards permit stale/disabled/submenu leaf execution, or the UI claims menus work without Accessibility.",
@@ -9,6 +9,11 @@
           "scripts/app-menu.m"
         ],
         "statement": "The custom Apple/application menus mirror AX commands and require local Accessibility approval; actual command execution remains unverified until that approval is granted.",
+        "status": "open"
+      },
+      "claim:custom-overview": {
+        "falsifier": "Native overview opens from disabled shortcuts, Space selection targets a stale index, or a dismissed scan reopens the UI",
+        "statement": "The replacement lists existing native Spaces, dismisses on Escape/outside click, and switches only after revalidating the selected Space; native activation is disabled with typed backups",
         "status": "open"
       },
       "plan:24679fc37fb770b7": "Actual wireless pairing/mirror/extend changes and multi-screen capture require hardware testing; this pass does not connect an external screen during verification.",
@@ -28,212 +33,60 @@
     }
   },
   "change": {
-    "id": "change_01M5ZZESNE657J3WAS43NM2M42",
-    "base_commit": "22923d99d8bf38aef960a5a6d255785e89e7d2d0",
+    "id": "change_01MATCTCQ016SN980ANFWQW8DS",
+    "base_commit": "1e414463ffa9b536695c8f1ae0f787468840f153",
     "target_base": "origin/main"
   },
   "claims": {
-    "airplay-concealment": {
-      "statement": "AirPlay discovery conceals native UI on attached screens and closes its owned native popup before removing covers; explicit pairing remains a handoff",
-      "falsifier": "A discovery pass leaves its Control Center popup visible or opens native UI without a prepared cover",
+    "claim-sidecar-etl-cutover": {
+      "statement": "Migrated alexhraber/dotfiles legacy SQLite decapod.db (25,948,160 bytes, 36 tables, 42,408 source rows) to private Memoria Git sidecar alexhraber/dotfiles.decapod (558,528 bytes live) with verified parity and zero decapod.db recreation",
+      "falsifier": "decapod state verify reports verified_ok=false or any row/SHA-256 mismatch, decapod.db reappears, alexhraber/dotfiles.decapod is not private, root personal files are modified, or decapod validate fails",
       "status": "supported",
       "proof_refs": [
-        "Live complete snapshot: one screen, five controls/choices, partial=false; post-query WindowServer inventory has no Control Center popup"
+        "decapod state verify --dir /Users/arx/src/dotfiles --format json",
+        "gh repo view alexhraber/dotfiles.decapod --json isPrivate"
       ]
-    },
-    "custom-overview": {
-      "statement": "The replacement lists existing native Spaces, dismisses on Escape/outside click, and switches only after revalidating the selected Space; native activation is disabled with typed backups",
-      "falsifier": "Native overview opens from disabled shortcuts, Space selection targets a stale index, or a dismissed scan reopens the UI",
-      "status": "open"
     }
   },
   "checkpoints": [
     {
-      "id": "monitor-map-and-gesture",
-      "summary": "Extend existing overview to monitor sections and exact-window move actions; add three-finger gesture with physical user confirmation and live Return/Escape proof",
-      "input_digest": "sha256:3dcf3bb03c6ae37f4ab8b9861e05ec38b2de3af85700c44fa1f60cd05496d68d",
+      "id": "cp-sidecar-cutover",
+      "summary": "Cut over alexhraber/dotfiles Decapod state backend and living specs to private Memoria Git sidecar alexhraber/dotfiles.decapod (v0.204.0, Closes #21)",
+      "input_digest": "sha256:a813f5c7ea673d3dd511084405d82d172a16371b09c14f799c40bb25c95ef71c",
       "proof_refs": [
-        "/private/tmp/dotfiles-overview-host-check.log",
-        "/private/tmp/dotfiles-overview-live-check.swift"
+        "decapod state verify: verified_ok=true (36 tables, 0 mismatches, 25.9 MiB -> 558 KiB)"
       ]
     },
     {
-      "id": "final-desktop-proof-candidate",
-      "summary": "Finalize macOS 27 AirPlay host lookup and owned-popup cleanup, keyboard focus, complete native/portable host checks, and reviewed full proof inventory",
-      "input_digest": "sha256:b704f14ef836af3108cd299af85c0a75a8bfac47266af14a12efe68550e0d99e",
+      "id": "cp-reconcile-gates",
+      "summary": "Reconcile .gitignore memoria rules, reviewed_sources_digest, and README.md CODEX_HOME references for v0.204.0 validation gates",
+      "input_digest": "sha256:8db9e54b2fcda294aa60a7cb6cea0db60a8f7a2ab9b96bc681b9f5feec34644b",
       "proof_refs": [
-        "/private/tmp/dotfiles-overview-host-check.log"
+        "decapod init --proof --dry-run: sha256:9eb456feace1ddab453fc66cfe5d2fe503a79b49c2903dfa89c3fae88ad2dc84"
       ]
-    },
-    {
-      "id": "final-validated-source",
-      "summary": "Final source: complete AirPlay discovery and owned-popup cleanup, explicit keyboard focus, all native and 141 portable host checks; retain second-monitor hardware limitation",
-      "input_digest": "sha256:0bc7e68eb777f011724a327f848307e2e6e97ae9e5ae32d3f27b2d6d70ef2637",
-      "proof_refs": [
-        "/private/tmp/dotfiles-overview-host-check.log"
-      ]
-    },
-    {
-      "id": "final-keyboard-routing",
-      "summary": "Finalize request-bound fullscreen overview navigation; full host suite passes and native AirPlay discovery closes its popup cleanly",
-      "input_digest": "sha256:50f0bc8cdc113b1a218c11d03b7ea57d9e5131f2f6ad9d8cecc4c606a77fb608",
-      "proof_refs": [
-        "/private/tmp/dotfiles-overview-host-check.log"
-      ]
-    },
-    {
-      "id": "final-publication-candidate",
-      "summary": "Complete custom monitor workspace map with physical gesture confirmation, live round-trip Space selection, full AirPlay discovery cleanup and passing native/141-test host suite",
-      "input_digest": "sha256:b24b5e7bb7cccd2c888c47fc4e413f522e42b41546100d55b9c55ddf81625241",
-      "proof_refs": [
-        "/private/tmp/dotfiles-overview-host-check.log"
-      ]
-    },
-    {
-      "id": "task-bound-branch",
-      "summary": "Repair the generated branch task binding using the exact claimed task ID; preserve the isolated readiness failure and complete proof requirements",
-      "input_digest": "sha256:f94c809b8b233894facdb86a39b92226283ea3bb96efecc94ea462ae17d9ee19"
-    },
-    {
-      "id": "consolidated-desktop-candidate",
-      "summary": "Consolidate all tested desktop changes into one publication commit after the earlier missed checkpoint; preserve prior commits on archive/desktop-overview-c65c0ff and retain genuine prerequisite validation receipt",
-      "input_digest": "sha256:eb466e4bba9eae383f50f16ec8f89eca2f7520ebbdba26542f29406387e60f8e",
-      "proof_refs": [
-        "/private/tmp/dotfiles-overview-host-check.log"
-      ]
-    },
-    {
-      "id": "consolidated-prerequisite-receipt",
-      "summary": "Checkpoint the genuine successful prerequisite receipt against the consolidated candidate; retain full isolated readiness as a separate required check",
-      "input_digest": "sha256:eb466e4bba9eae383f50f16ec8f89eca2f7520ebbdba26542f29406387e60f8e"
-    },
-    {
-      "id": "current-spec-reviews",
-      "summary": "Reconcile current security, operations and semantics with the implemented overview and record all required content-bound specification reviews",
-      "input_digest": "sha256:d646b3dfe50573c559617fe58952f57a6e07948d292e144d56e995305907217c"
-    },
-    {
-      "id": "publication-spec-review",
-      "summary": "Reconcile interface, architecture, security, operations and semantics with implemented behavior and record the three required publication reviews",
-      "input_digest": "sha256:5eaef8a43126310cf570cf12ec25f57d5d6df8388af9601488abacea8a6d1cfd"
-    },
-    {
-      "id": "reviewed-final-specifications",
-      "summary": "Complete content-bound architecture/interface/security review and reconcile stale legacy fallback descriptions with the working custom desktop",
-      "input_digest": "sha256:bb9a3f74a28241d22a9dbb044aaa94a48dddb2eb35fe543b08496ff45d6397de"
-    },
-    {
-      "id": "fresh-publication-validation-epoch",
-      "summary": "Follow STALE_VALIDATION_EVIDENCE recovery by opening a fresh publication run; retain all prior trajectory and failed proof in Git history",
-      "input_digest": "sha256:95f97fb4a64e332b1437fa71292027eba71a17ac80081ba75f511d95f1abfa2c"
-    },
-    {
-      "id": "final-publication-prerequisite-receipt",
-      "summary": "Record real isolated prerequisite verification for the final publication trajectory",
-      "input_digest": "sha256:e323ec9dcd21d5f883100526c7bf260cbfc8e462e329129671ab8cf06ccd394f",
-      "proof_refs": [
-        "/private/tmp/dotfiles-overview-container-validation.json"
-      ]
-    },
-    {
-      "id": "isolate-restore-os-boundary",
-      "summary": "Mock and assert the WindowManager restart in the portable restore test; preserve the native and Linux check contract",
-      "input_digest": "sha256:6e720951c751a1f4cb2b18a4660cf46973f7cf716a2ea7a93158f71a4a4aa81d",
-      "proof_refs": [
-        "target/decapod-readiness-PSzax1/native-0.stderr"
-      ]
-    },
-    {
-      "id": "restored-test-validation-run",
-      "summary": "Start supported fresh validation epoch after fixing the restore test OS boundary",
-      "input_digest": "sha256:62513e7276bbb9b20bff5d111f0635e2ed13592f6280b59f26b3924e09820fa6"
-    },
-    {
-      "id": "isolated-prerequisites-after-test-repair",
-      "summary": "Record real isolated prerequisites after restoring test process isolation",
-      "input_digest": "sha256:99dd19a7f026d7d1bf53c792817a08543ce9509b94f84925a51f1a4ffa71e452"
-    },
-    {
-      "id": "reconciled-final-publication-specs",
-      "summary": "Reconcile stale display architecture prose and rereview required specs against the repaired test and current implementation",
-      "input_digest": "sha256:5ea1f531ce6fb0eb15ed81dcd78e1bc33aa2e7ca85cab462be59238170fe4740"
-    },
-    {
-      "id": "reviewed-publication-run",
-      "summary": "Initialize the supported validation run after committing full specification review evidence",
-      "input_digest": "sha256:5fc947d53cedf189f5a582f14572ef248d81837ca5e2c55f9d465399e74a87ea"
-    },
-    {
-      "id": "reviewed-candidate-prerequisite-receipt",
-      "summary": "Record successful isolated prerequisites against the fully reviewed candidate",
-      "input_digest": "sha256:805e5ad10e037f0f3ff0f0c7ec182af5147aacfe653abef6ccc58ece164e54f7"
     }
   ],
   "intents": {
-    "intent:desktop-publication-reviewed": {
+    "intent:change_01MATCTCQ016SN980ANFWQW8DS": {
       "acceptance_criteria": [],
       "assumptions": [],
       "boundaries": [
-        "Preserve backups and personal state; no unverified hardware claims; preserve explicit pairing handoffs and native horizontal Space gestures."
+        "Current claimed task and isolated work branch"
       ],
       "constraints": [
-        "Desktop overview, native UI suppression, display discovery, automated verification and authorized publication."
+        "root"
       ],
       "created_sequence": 1,
-      "id": "intent:desktop-publication-reviewed",
+      "id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
+      "instruction_origin": {
+        "source_ref": "caller:unverified"
+      },
       "out_of_scope": [],
       "proof_requirements": [],
-      "raw_intent": "Replace obstructive native desktop UI using custom helpers; commit, merge and push when done.",
-      "refined_intent": "Publish the host-tested Workspaces implementation with isolated restore tests and reconciled current-content-bound specifications.",
+      "raw_intent": "Wave 6A lift-and-shift ETL cutover to Memoria sidecar (dotfiles.decapod, Closes #21)",
+      "refined_intent": "Wave 6A lift-and-shift ETL cutover to Memoria sidecar (dotfiles.decapod, Closes #21)",
       "status": "refined",
       "updated_sequence": 3
-    }
-  },
-  "epochs": {
-    "ve_5dd22c99deaab475": {
-      "constitution_hash": "sha256:d0d35311c770034b4c489ff4bf61aa0a6babe53de67c0964b7225ddb7a5e86cf",
-      "constitution_version": "embedded-docs@0.121.1",
-      "epoch_id": "ve_5dd22c99deaab475",
-      "evaluator_identity": "decapod-validate@0.121.1",
-      "evaluator_set_hash": "sha256:19d875a8e3263f58cae1df07f9a44331409226a08d418dd2db9222a85cf2a656",
-      "generated_specs_fingerprint": "139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83",
-      "generated_specs_manifest_hash": "sha256:c5a5f8931acdc7629ce7492e26695860710da0e7ce922b13b43bd7682a168639",
-      "material_hashes": {
-        "constitution:core/DECAPOD": "sha256:d0d35311c770034b4c489ff4bf61aa0a6babe53de67c0964b7225ddb7a5e86cf",
-        "generated_spec:.decapod/managed/specs/ARCHITECTURE.md": "sha256:7691602798cb50ae6117ed61f77f4b362f035087bf3af1867982d0bc636c30ed",
-        "generated_spec:.decapod/managed/specs/INTENT.md": "sha256:5b93e10ff5d58bc4996f1c6323de44d2c76dcccea2603439f3ad037db99c98dc",
-        "generated_spec:.decapod/managed/specs/INTERFACES.md": "sha256:ba828d7fa56b3acc3f76889a1f5d928c1e4e5b719942e0ef4efe0fdc1fba7686",
-        "generated_spec:.decapod/managed/specs/OPERATIONS.md": "sha256:8625035318e7f0422ab3d7372a6e537449ebcf7bc74ca91f1862eadcf696f907",
-        "generated_spec:.decapod/managed/specs/README.md": "sha256:3c5355842775a9f60a3174b779988132644117fd87edd422a5089d407cc16760",
-        "generated_spec:.decapod/managed/specs/SECURITY.md": "sha256:970fcb088cce59d8286570fcd7f642b1e8c2c1124108bb046a9d15e508d3704e",
-        "generated_spec:.decapod/managed/specs/SEMANTICS.md": "sha256:f2c0691bfa0a03b8ae3cf8f686a74717ecb619894b72a55efda759b8db44838f",
-        "generated_spec:.decapod/managed/specs/VALIDATION.md": "sha256:e1bd9ad6ff70e1137027e0395a0056776a7e4381b89e68eb545af037f2326703",
-        "generated_specs_fingerprint": "139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83",
-        "generated_specs_manifest": "sha256:c5a5f8931acdc7629ce7492e26695860710da0e7ce922b13b43bd7682a168639",
-        "governance_context": "sha256:4e7c962c6b97b344faa171d7043fbb5bbf9a14a49e9a2277038399c92410d44c",
-        "governance_material:.decapod/managed/Dockerfile.decapod": "sha256:a315941419d0a2a28bae50d716e1c2f9ea95f10826ceb0c53c5f1be3e34040a2",
-        "governance_material:AGENTS.md": "sha256:a827284dd27ce5e6613bbe6153280892679874cc5288a3eb34faccdb9506bfdf",
-        "governance_material:CLAUDE.md": "sha256:84418d5796cf9e7f60b53b2b86b6bdb63764b6506542b2d998430dfc9b6dd28a",
-        "governance_material:CODEX.md": "sha256:7619fb705a3ec74a4f6db854194a3883e9d8694582f33e93de1d9e75ff687d61",
-        "governance_material:GEMINI.md": "sha256:4ebada4c9637493a11e93ddf260550d68ec96a29afae675ad0ffcd86453086a6",
-        "governance_section:claims": "sha256:cd2661f51ee5146335025786eab6acc951d243158b6cd5dddb5e0ceda9a4c2ca",
-        "governance_section:plan": "sha256:b23f2075642c234eaa0bffb5018423c565b71cdbe6a79fc56e485ec9d20023d0",
-        "living_spec_material:.decapod/managed/specs/ARCHITECTURE.md": "sha256:becdfad34a69924430d3729c1d9727c51d80d2eddad43989535e6580c371cbb6",
-        "living_spec_material:.decapod/managed/specs/INTENT.md": "sha256:a8530e4700ea2886e0f9cd605c0b60376c928bcb8ecfdf2b690763a2f1fa121b",
-        "living_spec_material:.decapod/managed/specs/INTERFACES.md": "sha256:37ae515318901774d8d03e50c4d543007ac50135f9e54adc78d316afc6412225",
-        "living_spec_material:.decapod/managed/specs/OPERATIONS.md": "sha256:f996975b0f176a2b88c306fcb8745659d91e6a99b2589f1b4e93819fce88996f",
-        "living_spec_material:.decapod/managed/specs/README.md": "sha256:bea28f4ca3546f59d337b6b17cc888ac66e2ff373644f27c36b6c6eff7661665",
-        "living_spec_material:.decapod/managed/specs/SECURITY.md": "sha256:163d2847a7febb165f4813834625a10a02044f43553ca37c91a49721bb02be88",
-        "living_spec_material:.decapod/managed/specs/SEMANTICS.md": "sha256:026a5a051ba26dc27fdb7e61e841ab9a05a552e9b55d5625085a32195de505a4",
-        "living_spec_material:.decapod/managed/specs/VALIDATION.md": "sha256:7231043f1038b2ef93c0f3c771bd85a72012c5d057199b28554137cfc6a478fd",
-        "proof_rubric": "sha256:99e8ef25629da391e9b479db9fff52b82f340224f7a69d8a88d2992ae8e90466",
-        "validation_profile": "sha256:37a8eec1ce19687d132fe29051dca629d164e2c4958ba141d5f4133a33f0688f"
-      },
-      "proof_rubric": "decapod-validate/current-proof-v1",
-      "proof_rubric_hash": "sha256:99e8ef25629da391e9b479db9fff52b82f340224f7a69d8a88d2992ae8e90466",
-      "schema_version": "1.0.0",
-      "validation_profile": "default",
-      "validation_profile_hash": "sha256:37a8eec1ce19687d132fe29051dca629d164e2c4958ba141d5f4133a33f0688f"
     }
   },
   "sections": {
@@ -244,7 +97,7 @@
       },
       "deferred_questions": [],
       "human_questions": [],
-      "intent": "Deliver and publish the existing-helper Workspaces map, three-finger up/down gestures, hidden empty Desktops, monitor window transfers, and concealed AirPlay discovery. Native replacement UI disabled at login and in this session. User authorizes commit, merge and push after validation.",
+      "intent": "Wave 6A lift-and-shift ETL cutover to Memoria sidecar (dotfiles.decapod, Closes #21)",
       "phases": [],
       "proof_hooks": [
         "decapod validate"
@@ -254,94 +107,157 @@
         {
           "disposition": "updated",
           "path": ".decapod/managed/specs/ARCHITECTURE.md",
-          "reason": "Reconciled the older responsive-display section with current DisplayCover snapshots and original-menu-extra cleanup. Reviewed exact window identity, connected-screen transfer guards, three-contact recognizer and isolated restore-test boundary against current implementation.",
-          "reviewed_code_fingerprint": "139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83",
-          "spec_material_hash": "becdfad34a69924430d3729c1d9727c51d80d2eddad43989535e6580c371cbb6"
+          "reason": "Documented 4-plane Memoria Git sidecar store boundaries and verified v0.204.0 lift-and-shift ETL receipt (36 tables, 42,408 -> 5,070 rows, 558,528-byte bare sidecar)",
+          "reviewed_code_fingerprint": "65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d",
+          "reviewed_diff_fingerprint": "c14fa4c2649f191610aaf8725d1097a951941045f59515a7eb74d16c75aa5c69",
+          "spec_material_hash": "e508fa9803e2e0dd76af5fb8e58ba7c1bc6f4830a1d5160b7410ba9e8be58690"
         },
         {
           "disposition": "unchanged_with_reason",
           "path": ".decapod/managed/specs/INTERFACES.md",
-          "reason": "Re-reviewed against current code including the restore-test fix: overview requests and request-bound key navigation, nested preference leaves, display descriptors, bounded native discovery and explicit pairing handoff remain accurate; no public interface changed in the test repair.",
-          "reviewed_code_fingerprint": "139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83",
+          "reason": "CLI installer, restore manifest, desktop panels, and AI lifecycle interfaces remain unchanged; README.md uses CODEX_HOME consistently",
+          "reviewed_code_fingerprint": "65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d",
+          "reviewed_diff_fingerprint": "c14fa4c2649f191610aaf8725d1097a951941045f59515a7eb74d16c75aa5c69",
           "spec_material_hash": "37ae515318901774d8d03e50c4d543007ac50135f9e54adc78d316afc6412225"
         },
         {
-          "disposition": "unchanged_with_reason",
+          "disposition": "updated",
+          "path": ".decapod/managed/specs/OPERATIONS.md",
+          "reason": "Recorded Decapod v0.204.0 lift-and-shift ETL receipt (#21), pre-v1 rollback backup custody, push-before-decapod ref safety, and zero-recurrence guarantee",
+          "reviewed_code_fingerprint": "65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d",
+          "reviewed_diff_fingerprint": "c14fa4c2649f191610aaf8725d1097a951941045f59515a7eb74d16c75aa5c69",
+          "spec_material_hash": "6205cda1ac503ae6ee47afeb339017af626d43f96520e87e148a36b64827dcfb"
+        },
+        {
+          "disposition": "updated",
           "path": ".decapod/managed/specs/SECURITY.md",
-          "reason": "Re-reviewed current test and implementation bytes: restore test now mocks the OS restart; overview titles/touch centroids and bounded window captures stay in memory; display covers use no persistent recording; private device state, local permissions and explicit pairing handoffs remain outside Git and no new consent path is introduced.",
-          "reviewed_code_fingerprint": "139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83",
-          "spec_material_hash": "163d2847a7febb165f4813834625a10a02044f43553ca37c91a49721bb02be88"
+          "reason": "Documented private Memoria sidecar boundary (alexhraber/dotfiles.decapod, private_only=true, isPrivate=true) and host-local exclusion of Plane 4 witnesses and pre-v1 SQLite backup",
+          "reviewed_code_fingerprint": "65130f818d04bb14133dfaf5390c805d6dca79b0fa9ff0b3e5e780cafad03c9d",
+          "reviewed_diff_fingerprint": "c14fa4c2649f191610aaf8725d1097a951941045f59515a7eb74d16c75aa5c69",
+          "spec_material_hash": "cb6b4687445d1788533d57b7f43d2b2af5a6a1d1e683232dc862fc6290898a7c"
         }
       ],
       "state": "APPROVED",
       "stop_conditions": [],
-      "title": "Custom monitor workspaces and native UI suppression",
+      "title": "Wave 6A lift-and-shift ETL cutover to Memoria sidecar (dotfiles.decapod, Closes #21)",
       "todo_ids": [
-        "bugs_01m5zzd94pydp909"
+        "code_01matcrq0c326yq3"
       ],
       "unknowns": [],
       "unresolved_contradictions": [],
-      "updated_at": "1793170860Z"
+      "updated_at": "1798330240Z"
     },
     "trajectory": {
       "active_boundaries": [
-        "Preserve backups and personal state; no unverified hardware claims; preserve explicit pairing handoffs and native horizontal Space gestures."
+        "Current claimed task and isolated work branch"
       ],
-      "artifact_hash": "sha256:8dd028db623f498fcb390a1d4cfeb8d8af100b152ccdb3d7d67b1bfef4955bb1",
+      "artifact_hash": "sha256:1fd7794d04d3ce972e790e0ef617e6565b069ed60ebf9553c705feb9fd6f0136",
       "checks": [
         {
-          "name": "decapod validate",
+          "name": "private-sidecar-remote",
+          "status": "passed"
+        },
+        {
+          "name": "root-isolation-personal-files",
+          "status": "passed"
+        },
+        {
+          "name": "state-verify",
           "status": "passed"
         }
       ],
-      "current_phase": "validation",
+      "current_phase": "verify",
       "custody": {
         "events": [
           {
             "event_id": "event:2",
-            "intent_id": "intent:desktop-publication-reviewed",
+            "intent_id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
             "kind": "created",
             "sequence": 2
           },
           {
             "event_id": "event:3",
-            "intent_id": "intent:desktop-publication-reviewed",
+            "intent_id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
             "kind": "refined",
             "sequence": 3
           },
           {
-            "detail": "trajectory:desktop-publication-reviewed",
+            "detail": "trajectory:branch_01MATCTCV2W1ATJHD3M83B00X0",
             "event_id": "event:4",
-            "intent_id": "intent:desktop-publication-reviewed",
+            "intent_id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
             "kind": "trajectory_step_recorded",
             "sequence": 4
+          },
+          {
+            "detail": "trajectory:branch_01MATCTCV2W1ATJHD3M83B00X0",
+            "event_id": "event:5",
+            "intent_id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
+            "kind": "trajectory_step_recorded",
+            "sequence": 5
           }
         ],
         "knowledge_candidates": [],
-        "next_sequence": 4,
-        "schema_version": "1.0.0",
+        "next_sequence": 5,
+        "schema_version": "1.1.0",
         "trajectories": {
-          "desktop-publication-reviewed": {
+          "branch_01MATCTCV2W1ATJHD3M83B00X0": {
             "evidence_only": true,
-            "id": "desktop-publication-reviewed",
-            "intent_id": "intent:desktop-publication-reviewed",
+            "id": "branch_01MATCTCV2W1ATJHD3M83B00X0",
+            "intent_id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
             "steps": [
               {
-                "action": "validation",
-                "command": "decapod validate",
+                "action": "verify",
+                "command": "decapod state migrate --dir /Users/arx/src/dotfiles --dry-run --format json",
                 "custody_event_id": "event:4",
                 "observations": [
-                  ".decapod/governance.json",
-                  ".decapod/governance.json",
-                  "validation epoch ve_5dd22c99deaab475 completed with zero failures"
+                  ".decapod/config.toml",
+                  ".gitignore",
+                  ".github/workflows/check.yml",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  ".decapod/managed/specs/INTERFACES.md",
+                  ".decapod/config.toml",
+                  ".gitignore",
+                  ".decapod/managed/.manifest.json",
+                  ".decapod/managed/Dockerfile.decapod",
+                  ".decapod/managed/specs/ARCHITECTURE.md",
+                  ".decapod/managed/specs/OPERATIONS.md",
+                  ".decapod/managed/specs/SECURITY.md",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "CODEX.md",
+                  "GEMINI.md",
+                  "decapod state verify: verified_ok=true, tables_checked=36, row_count_mismatches=[], sha256_mismatches=[], backup_sha256_intact=true (source_db_bytes=25948160, sidecar_disk_bytes=558528, reclaimed_broker_read_rows=37338, reclaimed_bytes_est=13681112)",
+                  "gh repo view alexhraber/dotfiles.decapod: isPrivate=true, 40 refs/decapod/* on origin"
                 ],
                 "proof_refs": [
-                  "decapod validate"
+                  "state-verify",
+                  "private-sidecar-remote",
+                  "root-isolation-personal-files"
                 ],
                 "scope": [
-                  "Desktop overview, native UI suppression, display discovery, automated verification and authorized publication."
+                  "root"
                 ],
                 "sequence": 4,
+                "validation_findings": []
+              },
+              {
+                "action": "verify",
+                "command": "decapod init --proof --dry-run",
+                "custody_event_id": "event:5",
+                "observations": [
+                  ".gitignore",
+                  ".decapod/config.toml",
+                  "README.md",
+                  "Added .decapod/memoria/*.lock and .decapod/memoria/.local* .gitignore rules, reconciled reviewed_sources_digest (sha256:9eb456fe...), and normalized README.md Codex home paths to CODEX_HOME for Namespace Purge Gate"
+                ],
+                "proof_refs": [],
+                "scope": [
+                  "root"
+                ],
+                "sequence": 5,
                 "validation_findings": []
               }
             ]
@@ -349,285 +265,56 @@
         }
       },
       "declared_commands": [
-        "decapod validate"
+        "decapod init --proof --dry-run",
+        "decapod rpc --op specs.refresh",
+        "decapod state migrate --dir /Users/arx/src/dotfiles --dry-run --format json",
+        "decapod state migrate --dir /Users/arx/src/dotfiles --format json",
+        "decapod state verify --dir /Users/arx/src/dotfiles --format json",
+        "decapod validate --format json"
       ],
+      "destination": "pull request",
       "evidence": [
-        "validation epoch ve_5dd22c99deaab475 completed with zero failures"
+        "Added .decapod/memoria/*.lock and .decapod/memoria/.local* .gitignore rules, reconciled reviewed_sources_digest (sha256:9eb456fe...), and normalized README.md Codex home paths to CODEX_HOME for Namespace Purge Gate",
+        "decapod state verify: verified_ok=true, tables_checked=36, row_count_mismatches=[], sha256_mismatches=[], backup_sha256_intact=true (source_db_bytes=25948160, sidecar_disk_bytes=558528, reclaimed_broker_read_rows=37338, reclaimed_bytes_est=13681112)",
+        "gh repo view alexhraber/dotfiles.decapod: isPrivate=true, 40 refs/decapod/* on origin"
       ],
-      "inspected_files": [],
-      "intent_id": "intent:desktop-publication-reviewed",
+      "inspected_files": [
+        ".decapod/config.toml",
+        ".decapod/managed/Dockerfile.decapod",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/INTERFACES.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".github/workflows/check.yml",
+        ".gitignore"
+      ],
+      "intent_id": "intent:change_01MATCTCQ016SN980ANFWQW8DS",
       "modified_files": [
-        ".decapod/governance.json"
+        ".decapod/config.toml",
+        ".decapod/managed/.manifest.json",
+        ".decapod/managed/Dockerfile.decapod",
+        ".decapod/managed/specs/ARCHITECTURE.md",
+        ".decapod/managed/specs/OPERATIONS.md",
+        ".decapod/managed/specs/SECURITY.md",
+        ".gitignore",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CODEX.md",
+        "GEMINI.md",
+        "README.md"
       ],
       "next_transitions": [
-        "publish"
+        "Refine plan and declare falsifiable checks"
       ],
       "repo_scope": [
-        "Desktop overview, native UI suppression, display discovery, automated verification and authorized publication."
+        "root"
       ],
-      "run_id": "desktop-publication-reviewed",
+      "run_id": "branch_01MATCTCV2W1ATJHD3M83B00X0",
       "schema_version": "1.1.0",
       "shortcut_risk_signals": [],
-      "task_id": "bugs_01m5zzd94pydp909",
+      "task_id": "code_01matcrq0c326yq3",
       "tool_calls": [],
       "unresolved_assumptions": []
-    },
-    "validation": {
-      "ci_prediction": {
-        "confidence": "medium",
-        "recommendations": [
-          "Review the reported validation warnings before relying on the CI result.",
-          "Use `decapod validate -v --format json` to inspect the affected gate output."
-        ],
-        "result": "review"
-      },
-      "decapod_release": "0.121.1",
-      "drift_findings": [],
-      "elapsed_ms": 3415,
-      "epoch_ref": "ve_5dd22c99deaab475",
-      "fail_count": 0,
-      "failures": [],
-      "gate_timings": [
-        {
-          "elapsed_ms": 1185,
-          "name": "validate_project_specs_docs"
-        },
-        {
-          "elapsed_ms": 636,
-          "name": "validate_stale_workspaces"
-        },
-        {
-          "elapsed_ms": 360,
-          "name": "validate_markdown_primitives_roundtrip_gate"
-        },
-        {
-          "elapsed_ms": 238,
-          "name": "validate_machine_contract"
-        },
-        {
-          "elapsed_ms": 205,
-          "name": "validate_git_workspace_context"
-        },
-        {
-          "elapsed_ms": 107,
-          "name": "validate_obligations"
-        },
-        {
-          "elapsed_ms": 64,
-          "name": "validate_legacy_jsonl_retired"
-        },
-        {
-          "elapsed_ms": 37,
-          "name": "validate_archive_integrity"
-        },
-        {
-          "elapsed_ms": 30,
-          "name": "validate_federation_gates"
-        },
-        {
-          "elapsed_ms": 23,
-          "name": "validate_repomap_determinism"
-        },
-        {
-          "elapsed_ms": 18,
-          "name": "validate_git_protected_branch"
-        },
-        {
-          "elapsed_ms": 18,
-          "name": "validate_git_push_pr_gate"
-        },
-        {
-          "elapsed_ms": 17,
-          "name": "validate_control_plane_contract"
-        },
-        {
-          "elapsed_ms": 17,
-          "name": "validate_schema_determinism"
-        },
-        {
-          "elapsed_ms": 15,
-          "name": "validate_lineage_hard_gate"
-        },
-        {
-          "elapsed_ms": 13,
-          "name": "validate_no_legacy_namespaces"
-        },
-        {
-          "elapsed_ms": 8,
-          "name": "validate_gatekeeper_gate"
-        },
-        {
-          "elapsed_ms": 4,
-          "name": "validate_knowledge_integrity"
-        },
-        {
-          "elapsed_ms": 4,
-          "name": "validate_watcher_audit"
-        },
-        {
-          "elapsed_ms": 4,
-          "name": "validate_lcm_immutability"
-        },
-        {
-          "elapsed_ms": 4,
-          "name": "validate_generated_artifact_whitelist"
-        },
-        {
-          "elapsed_ms": 3,
-          "name": "validate_knowledge_promotions_if_present"
-        },
-        {
-          "elapsed_ms": 3,
-          "name": "validate_plan_governed_execution_gate"
-        },
-        {
-          "elapsed_ms": 3,
-          "name": "validate_lcm_rebuild_gate"
-        },
-        {
-          "elapsed_ms": 3,
-          "name": "validate_policy_integrity"
-        },
-        {
-          "elapsed_ms": 3,
-          "name": "validate_entrypoint_invariants"
-        },
-        {
-          "elapsed_ms": 2,
-          "name": "validate_canon_mutation"
-        },
-        {
-          "elapsed_ms": 2,
-          "name": "validate_watcher_purity"
-        },
-        {
-          "elapsed_ms": 2,
-          "name": "validate_validation_receipt_if_present"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_health_purity"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_risk_map_violations"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_trajectory_artifacts_if_present"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_recursive_improvement_passes_if_present"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_override_authority"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_research_claims_if_present"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_database_schema_versions"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_spec_drift"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_project_config_toml"
-        },
-        {
-          "elapsed_ms": 1,
-          "name": "validate_health_cache_integrity"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_context_capsule_policy_contract"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_docs_templates_bucket"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_project_scoped_state"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_heartbeat_invocation_gate"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_repo_map"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_internalization_artifacts_if_present"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_workunit_manifests_if_present"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_interface_contract_bootstrap"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_embedded_self_contained"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_context_capsules_if_present"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_state_commit_gate"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_root_dockerfile_seed_detection"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_eval_gate_if_required"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_coplayer_policy_tightening"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_risk_map"
-        },
-        {
-          "elapsed_ms": 0,
-          "name": "validate_tooling_gate"
-        }
-      ],
-      "git_revision": "916b467432f4a5df4b2bfdd7ed0aeb349ca623b9",
-      "kind": "validation_receipt",
-      "parallelism": 1,
-      "pass_count": 188,
-      "prediction_uses_warnings": true,
-      "receipt_hash": "sha256:03aa77cbdc5ba265abf14b98b6a2fc6cf59931376efdf148930032585e1689b1",
-      "repo_signal_fingerprint": "139e78b550e2954228e7c43d3d0054e78e07e8b757868d53918a4bf8def6cb83",
-      "schema_version": "1.0.0",
-      "status": "ok",
-      "temporary_artifacts_cleaned": 0,
-      "trajectory_artifact_hash": "sha256:8dd028db623f498fcb390a1d4cfeb8d8af100b152ccdb3d7d67b1bfef4955bb1",
-      "trajectory_run_id": "desktop-publication-reviewed",
-      "warn_count": 4,
-      "warnings": [
-        "Risk map missing (run `decapod riskmap init`)",
-        "Stale workspaces preserved for explicit review: <external-path> (unregistered_workspace: workspace ownership is unverified; --force does not authorize deleting unrelated directories. Inspect and preserve or remove this directory explicitly), <external-path> (container_cleanup_failed: workspace preserved because container cleanup could not be verified: Validation error: Container runtime provenance is unknown; preserve the workspace and recover its owning engine explicitly.), <external-path> (unregistered_workspace: workspace ownership is unverified; --force does not authorize deleting unrelated directories. Inspect and preserve or remove this directory explicitly), <external-path> (current_workspace: workspace contains the current process; rerun prune from the host checkout after leaving this workspace so Git can release the branch), <external-path> (container_cleanup_failed: workspace preserved because container cleanup could not be verified: Validation error: Container runtime provenance is unknown; preserve the workspace and recover its owning engine explicitly.), <external-path> (container_cleanup_failed: workspace preserved because container cleanup could not be verified: Validation error: Container runtime provenance is unknown; preserve the workspace and recover its owning engine explicitly.), <external-path> (container_cleanup_failed: workspace preserved because container cleanup could not be verified: Validation error: Container runtime provenance is unknown; preserve the workspace and recover its owning engine explicitly.), <external-path> (container_cleanup_failed: workspace preserved because container cleanup could not be verified: Validation error: Container runtime provenance is unknown; preserve the workspace and recover its owning engine explicitly.)",
-        "Watcher audit trail missing (run `decapod govern watcher run`)",
-        "Workspace branch 'agent/unknown/bugs_01m5zzd94pydp909-monitor-overview' has unpushed commits or does not exist on origin. Branch pushes and iteration are allowed before preflight; hold PR creation until intent is converged, the branch is mergeable, and full `decapod validate` succeeds against the exact current candidate and accepted target."
-      ]
     }
   }
 }
